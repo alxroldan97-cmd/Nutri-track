@@ -7,7 +7,9 @@ const ICONS = {
   meat: '<path d="M8 3c4-2 9 1 9 6 0 3-2 5-5 6l-3 6-3-1 2-5c-2-1-3-3-3-6 0-2 1-4 3-6z"/>',
   milk: '<path d="M9 2h6v3l2 3v12a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8l2-3z"/>',
   droplet: '<path d="M12 2s7 8.5 7 13a7 7 0 0 1-14 0c0-4.5 7-13 7-13z"/>',
-  candy: '<rect x="9" y="9" width="6" height="6" transform="rotate(45 12 12)"/>'
+  candy: '<rect x="9" y="9" width="6" height="6" transform="rotate(45 12 12)"/>',
+  check: '<path d="M20 6L9 17l-5-5"/>',
+  xmark: '<path d="M18 6L6 18"/><path d="M6 6l12 12"/>'
 };
 
 function iconSvg(name, size) {
@@ -18,8 +20,23 @@ function iconSvg(name, size) {
 /* ---------- Estado y persistencia ---------- */
 const STORAGE_KEY = 'nutriTrackData';
 
+function makeId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+/* Construye la fecha en horario LOCAL (no UTC). Antes usabamos toISOString(),
+   que convierte a UTC y adelantaba el "dia" varias horas antes de la
+   medianoche real, provocando que los registros parecieran borrarse. */
 function todayStr(d = new Date()) {
-  return d.toISOString().slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function dateFromStr(str) {
+  const [y, m, d] = str.split('-').map(Number);
+  return new Date(y, m - 1, d);
 }
 
 function defaultData() {
@@ -31,12 +48,19 @@ function defaultData() {
       height: 175,
       targetWeight: 74,
       pace: 0.5,
-      restingHR: null
+      restingHR: null,
+      bodyFatCurrent: 22.9,
+      bodyFatTarget: 19,
+      autoBackupEnabled: true,
+      lastBackupPromptDate: null,
+      notificationsEnabled: false
     },
     weights: [],
     meals: [],
     workouts: [],
-    smaeLog: []
+    smaeLog: [],
+    reminderChecks: [],
+    notifiedLog: []
   };
 }
 
@@ -45,9 +69,23 @@ function loadData() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultData();
     const parsed = JSON.parse(raw);
-    return Object.assign(defaultData(), parsed, {
+    const merged = Object.assign(defaultData(), parsed, {
       profile: Object.assign(defaultData().profile, parsed.profile || {})
     });
+    /* Migracion unica: aplica la meta de tu consulta del 01-ago-2026
+       (peso objetivo -6kg, grasa corporal 22.9% -> 19%). No pisa nada si
+       ya la aplicaste o la ajustaste tu mismo despues. */
+    if (!merged.profile.nutriConsultApplied) {
+      merged.profile.targetWeight = 68.8;
+      merged.profile.bodyFatCurrent = 22.9;
+      merged.profile.bodyFatTarget = 19;
+      merged.profile.nutriConsultApplied = true;
+    }
+    /* Migracion: asegura que cada registro tenga id, para poder editarlo/borrarlo. */
+    merged.meals.forEach(m => { if (!m.id) m.id = makeId(); });
+    merged.workouts.forEach(w => { if (!w.id) w.id = makeId(); });
+    merged.weights.forEach(w => { if (!w.id) w.id = makeId(); });
+    return merged;
   } catch (e) {
     return defaultData();
   }
@@ -58,6 +96,60 @@ function saveData() {
 }
 
 let state = loadData();
+
+/* Refresca todo lo que puede haber cambiado tras agregar/editar/borrar un
+   registro, incluyendo el modal de detalle de dia si esta abierto. */
+function afterDataChange(dateStr) {
+  saveData();
+  renderDashboard();
+  renderRecentMeals();
+  renderRecentWorkouts();
+  renderFrequentFoods();
+  renderGroups();
+  const historyScreen = document.getElementById('screen-history');
+  if (historyScreen && historyScreen.classList.contains('active')) renderHistory();
+  const modal = document.getElementById('day-detail-modal');
+  if (modal && modal.classList.contains('open') && dateStr && modal.dataset.date === dateStr) {
+    openDayDetail(dateStr);
+  }
+}
+
+/* ---------- Fecha seleccionada para registrar (Agregar comida / Entrenamiento) ---------- */
+/* Permite navegar a dias anteriores para registrar ahi en vez de forzosamente "hoy". */
+let selectedDate = todayStr();
+
+function formatDateLabel(str) {
+  const today = todayStr();
+  if (str === today) return 'Hoy';
+  const y = dateFromStr(today);
+  y.setDate(y.getDate() - 1);
+  if (str === todayStr(y)) return 'Ayer';
+  return dateFromStr(str).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+function shiftSelectedDate(delta) {
+  const d = dateFromStr(selectedDate);
+  d.setDate(d.getDate() + delta);
+  const next = todayStr(d);
+  if (next > todayStr()) return; // no se permite navegar al futuro
+  selectedDate = next;
+  refreshDateNav();
+}
+
+function refreshDateNav() {
+  const label = formatDateLabel(selectedDate);
+  const isToday = selectedDate === todayStr();
+  document.querySelectorAll('.date-nav-label').forEach(el => { el.textContent = label; });
+  document.querySelectorAll('.date-nav-next').forEach(el => { el.classList.toggle('disabled', isToday); });
+  const recentLabel = document.getElementById('recent-meals-label');
+  if (recentLabel) recentLabel.textContent = isToday ? 'Hoy' : label;
+  const workoutLabel = document.getElementById('recent-workouts-label');
+  if (workoutLabel) workoutLabel.textContent = isToday ? 'Entrenamientos de hoy' : `Entrenamientos - ${label}`;
+  renderRecentMeals();
+  renderRecentWorkouts();
+  renderFrequentFoods();
+  renderGroups();
+}
 
 /* ---------- Utilidades de fecha ---------- */
 function startOfWeek(date = new Date()) {
@@ -112,6 +204,9 @@ function calcDeficitPerDay(profile) {
   return (profile.pace * 7700) / 7;
 }
 
+/* Plan calibrado a tu dieta real (Gerardo Gonzalez, personal trainer and
+   nutritional coach, consulta del 01-ago-2026): 1700 kcal/dia con deficit
+   calorico para quema de grasa, y porciones exactas por grupo del dia. */
 function calcPlan() {
   const profile = state.profile;
   const weight = getLatestWeight() || profile.targetWeight;
@@ -119,31 +214,22 @@ function calcPlan() {
   const factor = activityFactor(workoutsThisWeekCount());
   const tdee = bmr * factor;
   const deficitPerDay = calcDeficitPerDay(profile);
-  let dailyGoal;
-  let direction = 0;
-  if (profile.targetWeight < weight - 0.1) {
-    dailyGoal = tdee - deficitPerDay;
-    direction = -1;
-  } else if (profile.targetWeight > weight + 0.1) {
-    dailyGoal = tdee + deficitPerDay;
-    direction = 1;
-  } else {
-    dailyGoal = tdee;
-    direction = 0;
-  }
-  dailyGoal = Math.max(1200, Math.round(dailyGoal));
+  const direction = profile.targetWeight < weight - 0.1 ? -1 : (profile.targetWeight > weight + 0.1 ? 1 : 0);
+
+  const dailyGoal = 1700;
 
   const proteinG = Math.round((dailyGoal * 0.3) / 4);
   const carbsG = Math.round((dailyGoal * 0.4) / 4);
   const fatG = Math.round((dailyGoal * 0.3) / 9);
-  const cerealesPortions = Math.max(1, Math.round(carbsG / 15));
-  const lacteosPortions = Math.max(1, Math.round((2 * dailyGoal) / 2000));
-  const verdurasPortions = 4;
-  const frutasPortions = 3;
+
+  const cerealesPortions = 8;
   const leguminosasPortions = 1;
-  const animalPortions = Math.max(1, Math.round(proteinG / 7));
-  const aceitesPortions = Math.max(1, Math.round((dailyGoal * 0.3) / (9 * 5)));
-  const azucaresPortions = 2;
+  const lacteosPortions = 2;
+  const animalPortions = 7;
+  const verdurasPortions = 7;
+  const frutasPortions = 3;
+  const aceitesPortions = 3;
+  const azucaresPortions = 0;
 
   const weightDiff = Math.abs(weight - profile.targetWeight);
   const daysToGoal =
@@ -232,6 +318,7 @@ function showScreen(id) {
   if (id === 'screen-groups') renderGroups();
   if (id === 'screen-history') renderHistory();
   if (id === 'screen-settings') renderSettings();
+  if (id === 'screen-add' || id === 'screen-workout') refreshDateNav();
   window.scrollTo(0, 0);
 }
 
@@ -294,6 +381,92 @@ function renderDashboard() {
   document.getElementById('week-objective').textContent = `Objetivo -${Math.round(plan.deficitPerDay * 7)} kcal/sem`;
 
   renderProgressChart(plan);
+  renderMacroTrend(plan);
+  renderBodyFat(plan);
+  renderReminders(today);
+  maybeShowBackupBanner();
+  checkDueReminders();
+}
+
+/* ---------- Grasa corporal (meta de tu ultima consulta) ---------- */
+function renderBodyFat(plan) {
+  const el = document.getElementById('bodyfat-value');
+  if (!el) return;
+  const p = state.profile;
+  el.textContent = `${p.bodyFatCurrent}% → ${p.bodyFatTarget}%`;
+}
+
+/* ---------- Recordatorios diarios de tu plan ---------- */
+const REMINDERS = [
+  { key: 'agua_despertar', label: '1 vaso de agua al despertar', time: '07:00' },
+  { key: 'te_verde_ayunas', label: 'Te verde cargado en ayunas', time: '07:15' },
+  { key: 'te_verde_entreno', label: 'Te verde antes de entrenar', time: null },
+  { key: 'te_jengibre', label: 'Te de jengibre con canela (medio dia)', time: '13:00' },
+  { key: 'agua_3l', label: 'Tomar 3 litros de agua en el dia', time: null }
+];
+
+function isReminderDone(date, key) {
+  return state.reminderChecks.some(r => r.date === date && r.key === key);
+}
+
+function toggleReminder(date, key) {
+  const idx = state.reminderChecks.findIndex(r => r.date === date && r.key === key);
+  if (idx >= 0) state.reminderChecks.splice(idx, 1);
+  else state.reminderChecks.push({ date, key });
+  saveData();
+  renderReminders(date);
+}
+
+function renderReminders(date) {
+  const el = document.getElementById('reminders-list');
+  if (!el) return;
+  el.innerHTML = '';
+  REMINDERS.forEach(r => {
+    const done = isReminderDone(date, r.key);
+    const row = document.createElement('div');
+    row.className = 'reminder-row' + (done ? ' done' : '');
+    row.innerHTML = `
+      <span class="reminder-check">${done ? iconSvg('check', 13) : ''}</span>
+      <span class="reminder-label">${r.label}${r.time ? `<span class="reminder-time">${r.time}</span>` : ''}</span>
+    `;
+    row.addEventListener('click', () => toggleReminder(date, r.key));
+    el.appendChild(row);
+  });
+}
+
+/* ---------- Notificaciones locales (mientras la app esta abierta) ---------- */
+function requestNotifPermission() {
+  if (!('Notification' in window)) {
+    toast('Tu navegador no soporta notificaciones.');
+    return;
+  }
+  Notification.requestPermission().then(perm => {
+    state.profile.notificationsEnabled = perm === 'granted';
+    saveData();
+    renderSettings();
+    toast(perm === 'granted' ? 'Notificaciones activadas.' : 'No se activaron las notificaciones.');
+  });
+}
+
+function checkDueReminders() {
+  if (!('Notification' in window)) return;
+  if (Notification.permission !== 'granted' || !state.profile.notificationsEnabled) return;
+  const today = todayStr();
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  let changed = false;
+  REMINDERS.forEach(r => {
+    if (!r.time) return;
+    if (isReminderDone(today, r.key)) return;
+    const [h, m] = r.time.split(':').map(Number);
+    if (nowMinutes < h * 60 + m) return;
+    const already = state.notifiedLog.some(n => n.date === today && n.key === r.key);
+    if (already) return;
+    try { new Notification('AlexFit', { body: r.label, tag: r.key }); } catch (e) { /* ignore */ }
+    state.notifiedLog.push({ date: today, key: r.key });
+    changed = true;
+  });
+  if (changed) saveData();
 }
 
 /* ---------- Porciones disponibles por grupo (dashboard) ---------- */
@@ -304,6 +477,7 @@ function renderMacroPortions(plan, today) {
   listEl.innerHTML = '';
   SMAE_GROUPS.forEach((g, i) => {
     const goal = goalForGroup(plan, g.key);
+    if (goal <= 0) return;
     const current = smaeCountForDate(today, g.key);
     const row = document.createElement('div');
     row.className = 'macro';
@@ -315,7 +489,7 @@ function renderMacroPortions(plan, today) {
   });
 }
 
-/* ---------- Grafica de progreso global (peso vs meta, en el tiempo) ---------- */
+/* ---------- Grafica de progreso global (peso vs meta, en el tiempo real) ---------- */
 function renderProgressChart(plan) {
   const sorted = [...state.weights].sort((a, b) => a.date.localeCompare(b.date));
   const W = 340, H = 110, PAD = 6;
@@ -342,10 +516,15 @@ function renderProgressChart(plan) {
   const range = (max - min) || 1;
   const yFor = kg => H - PAD - ((kg - min) / range) * (H - PAD * 2);
 
-  const pts = sorted.map((w, i) => {
-    const x = (i / (sorted.length - 1)) * W;
-    return `${x.toFixed(1)},${yFor(w.kg).toFixed(1)}`;
-  });
+  /* Corregido: el eje X ahora es proporcional al tiempo real transcurrido
+     entre registros, no al indice. Antes, si pesabas el dia 1 y el dia 30,
+     se veian pegados como si fueran consecutivos. */
+  const firstTime = dateFromStr(sorted[0].date).getTime();
+  const lastTime = dateFromStr(sorted[sorted.length - 1].date).getTime();
+  const totalSpan = Math.max(1, lastTime - firstTime);
+  const xFor = dateStr => ((dateFromStr(dateStr).getTime() - firstTime) / totalSpan) * W;
+
+  const pts = sorted.map(w => `${xFor(w.date).toFixed(1)},${yFor(w.kg).toFixed(1)}`);
   line.setAttribute('points', pts.join(' '));
 
   const areaPath = `M0,${H} L${pts.join(' L')} L${W},${H} Z`;
@@ -365,6 +544,30 @@ function renderProgressChart(plan) {
   const pctDone = totalToLose > 0 ? Math.min(100, Math.round((doneSoFar / totalToLose) * 100)) : 100;
   const direction = state.profile.targetWeight < first ? 'perdido' : 'ganado';
   summary.textContent = `Has ${direction} ${doneSoFar.toFixed(1)} kg de ${totalToLose.toFixed(1)} kg (${pctDone}% de tu meta)`;
+}
+
+/* ---------- Grafica de macros en el tiempo (ultimos 7 dias vs tu meta) ---------- */
+function renderMacroTrend(plan) {
+  const el = document.getElementById('macro-trend-protein');
+  if (!el) return;
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    days.push(todayStr(d));
+  }
+  const W = 300, H = 70, CAP = 1.3;
+  function pointsFor(getter, goal) {
+    return days.map((d, i) => {
+      const ratio = goal > 0 ? getter(dayTotals(d)) / goal : 0;
+      const x = (i / (days.length - 1)) * W;
+      const y = H - (Math.min(CAP, ratio) / CAP) * H;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+  }
+  document.getElementById('macro-trend-protein').setAttribute('points', pointsFor(t => t.protein, plan.proteinG));
+  document.getElementById('macro-trend-carbs').setAttribute('points', pointsFor(t => t.carbs, plan.carbsG));
+  document.getElementById('macro-trend-fat').setAttribute('points', pointsFor(t => t.fat, plan.fatG));
 }
 
 /* ---------- Toggle de macros (mostrar gramos al tocar) ---------- */
@@ -399,17 +602,18 @@ function goalForGroup(plan, key) {
     'Aceites y grasas': plan.aceitesPortions,
     'Azucares': plan.azucaresPortions
   };
-  return map[key] || 1;
+  return map[key] || 0;
 }
 
 function renderGroups() {
-  const plan = calcPlan();
-  const today = todayStr();
   const list = document.getElementById('groups-list');
+  if (!list) return;
+  const plan = calcPlan();
+  const date = selectedDate;
   list.innerHTML = '';
   SMAE_GROUPS.forEach(g => {
     const goal = goalForGroup(plan, g.key);
-    const current = smaeCountForDate(today, g.key);
+    const current = smaeCountForDate(date, g.key);
     const row = document.createElement('div');
     row.className = 'group-row';
     row.innerHTML = `
@@ -428,56 +632,228 @@ function renderGroups() {
 document.addEventListener('click', e => {
   const btn = e.target.closest('.add-portion-btn');
   if (btn) {
-    state.smaeLog.push({ date: todayStr(), group: btn.dataset.group, count: 1 });
+    state.smaeLog.push({ date: selectedDate, group: btn.dataset.group, count: 1 });
     saveData();
     renderGroups();
   }
 });
 
-/* ---------- Render: Historial de peso ---------- */
+/* ---------- Render: Historial (cumplimiento calorico) ---------- */
+function complianceFor(date, plan) {
+  const totals = dayTotals(date);
+  if (totals.kcal <= 0) return null;
+  const ratio = totals.kcal / plan.dailyGoal;
+  return ratio >= 0.85 && ratio <= 1.1;
+}
+
 function renderHistory() {
-  const sorted = [...state.weights].sort((a, b) => a.date.localeCompare(b.date));
-  const last30 = sorted.slice(-30);
-  const chart = document.getElementById('history-chart');
-  if (last30.length > 1) {
-    const vals = last30.map(w => w.kg);
-    const min = Math.min(...vals), max = Math.max(...vals);
-    const range = max - min || 1;
-    const pts = last30.map((w, i) => {
-      const x = (i / (last30.length - 1)) * 340;
-      const y = 80 - ((w.kg - min) / range) * 70;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(' ');
-    chart.setAttribute('points', pts);
-  } else {
-    chart.setAttribute('points', '0,60 340,60');
-  }
-
-  const current = getLatestWeight();
-  document.getElementById('hist-current').textContent = current ? `${current.toFixed(1)} kg` : '-';
-  document.getElementById('hist-target').textContent = `${state.profile.targetWeight} kg`;
-  let changeText = '-';
-  if (sorted.length > 0) {
-    const monthAgo = new Date();
-    monthAgo.setDate(monthAgo.getDate() - 30);
-    const monthAgoStr = todayStr(monthAgo);
-    const before = sorted.filter(w => w.date <= monthAgoStr).slice(-1)[0];
-    if (before && current) {
-      const diff = current - before.kg;
-      changeText = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)} kg`;
-    }
-  }
-  document.getElementById('hist-month-change').textContent = changeText;
-
-  const list = document.getElementById('history-list');
-  list.innerHTML = '';
-  [...sorted].reverse().slice(0, 15).forEach(w => {
+  const plan = calcPlan();
+  const listEl = document.getElementById('compliance-list');
+  listEl.innerHTML = '';
+  const today = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const dateStr = todayStr(d);
+    const totals = dayTotals(dateStr);
+    const hasData = totals.kcal > 0;
+    const ok = hasData ? complianceFor(dateStr, plan) : null;
     const row = document.createElement('div');
-    row.className = 'history-row';
-    row.innerHTML = `<span class="muted-text">${w.date}</span><span>${w.kg.toFixed(1)} kg</span>`;
-    list.appendChild(row);
+    row.className = 'compliance-row';
+    row.dataset.date = dateStr;
+    const label = d.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric' });
+    row.innerHTML = `
+      <span class="compliance-icon ${hasData ? (ok ? 'ok' : 'bad') : 'empty'}">${hasData ? iconSvg(ok ? 'check' : 'xmark', 14) : '—'}</span>
+      <span class="compliance-day">${label}</span>
+      <span class="compliance-kcal muted-text">${hasData ? Math.round(totals.kcal) + ' / ' + plan.dailyGoal + ' kcal' : 'Sin registros'}</span>
+    `;
+    listEl.appendChild(row);
+  }
+  renderMonthlyBars(plan);
+  renderYearlyBars(plan);
+}
+
+function barsForRange(startDate, endDate, plan) {
+  let sum = 0, count = 0;
+  const d = new Date(startDate);
+  while (d <= endDate) {
+    const t = dayTotals(todayStr(d));
+    if (t.kcal > 0) { sum += t.kcal; count++; }
+    d.setDate(d.getDate() + 1);
+  }
+  if (count === 0) return null;
+  return (sum / count) / plan.dailyGoal;
+}
+
+function renderBarsInto(elId, bars) {
+  const el = document.getElementById(elId);
+  el.innerHTML = '';
+  bars.forEach(b => {
+    const height = b.ratio === null ? 4 : Math.max(4, Math.min(56, b.ratio * 48));
+    const cls = b.ratio === null ? 'bar-empty' : (b.ratio >= 0.85 && b.ratio <= 1.1 ? 'bar-ok' : 'bar-bad');
+    const col = document.createElement('div');
+    col.className = 'bar-col';
+    col.innerHTML = `<div class="bar ${cls}" style="height:${height}px;"></div><span class="bar-label">${b.label}</span>`;
+    el.appendChild(col);
   });
 }
+
+function renderMonthlyBars(plan) {
+  const now = new Date();
+  const year = now.getFullYear(), month = now.getMonth();
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  const bars = [];
+  let cur = new Date(firstDay);
+  let weekNum = 1;
+  while (cur <= lastDay) {
+    const weekStart = new Date(cur);
+    const weekEnd = new Date(cur);
+    weekEnd.setDate(weekEnd.getDate() + (6 - ((weekEnd.getDay() + 6) % 7)));
+    if (weekEnd > lastDay) weekEnd.setTime(lastDay.getTime());
+    const ratio = barsForRange(weekStart, weekEnd, plan);
+    bars.push({ label: `S${weekNum}`, ratio });
+    cur = new Date(weekEnd);
+    cur.setDate(cur.getDate() + 1);
+    weekNum++;
+  }
+  renderBarsInto('monthly-bars', bars);
+}
+
+function renderYearlyBars(plan) {
+  const year = new Date().getFullYear();
+  const MESES = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+  const bars = MESES.map((label, m) => {
+    const first = new Date(year, m, 1);
+    const last = new Date(year, m + 1, 0);
+    if (first > new Date()) return { label, ratio: null };
+    const ratio = barsForRange(first, last, plan);
+    return { label, ratio };
+  });
+  renderBarsInto('yearly-bars', bars);
+}
+
+function openDayDetail(dateStr) {
+  const totals = dayTotals(dateStr);
+  const meals = mealsForDate(dateStr);
+  const workouts = workoutsForDate(dateStr);
+  const weightEntry = state.weights.find(w => w.date === dateStr);
+  document.getElementById('day-detail-title').textContent = dateFromStr(dateStr).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+  document.getElementById('day-detail-summary').textContent = totals.kcal > 0
+    ? `${Math.round(totals.kcal)} kcal · P ${Math.round(totals.protein)}g · C ${Math.round(totals.carbs)}g · G ${Math.round(totals.fat)}g`
+    : 'Sin comidas registradas';
+  const list = document.getElementById('day-detail-list');
+  list.innerHTML = '';
+
+  if (weightEntry) {
+    const row = document.createElement('div');
+    row.className = 'food-row';
+    row.innerHTML = `<span class="food-name">Peso registrado</span><div style="display:flex;align-items:center;gap:6px;"><span class="group-example">${weightEntry.kg} kg</span><button class="row-delete-btn" data-delete-weight="${weightEntry.id}" aria-label="Eliminar">${iconSvg('xmark', 13)}</button></div>`;
+    list.appendChild(row);
+  }
+  if (meals.length === 0 && workouts.length === 0 && !weightEntry) {
+    list.innerHTML = '<p class="muted-text" style="padding:8px 4px;">Sin registros ese dia.</p>';
+  } else {
+    meals.forEach(m => {
+      const row = document.createElement('div');
+      row.className = 'food-row editable-row';
+      row.innerHTML = `<span class="food-name" data-edit="${m.id}">${m.name}</span><div style="display:flex;align-items:center;gap:6px;"><span class="group-example">${m.kcal} kcal</span><button class="row-delete-btn" data-delete-meal="${m.id}" aria-label="Eliminar">${iconSvg('xmark', 13)}</button></div>`;
+      list.appendChild(row);
+    });
+    workouts.forEach(w => {
+      const row = document.createElement('div');
+      row.className = 'food-row';
+      row.innerHTML = `<span class="food-name">Entreno: ${w.muscles.join(', ')}</span><div style="display:flex;align-items:center;gap:6px;"><span class="group-example">${w.kcal} kcal · ${w.duration} min</span><button class="row-delete-btn" data-delete-workout="${w.id}" aria-label="Eliminar">${iconSvg('xmark', 13)}</button></div>`;
+      list.appendChild(row);
+    });
+  }
+  const weightBtn = document.getElementById('day-detail-weight-btn');
+  weightBtn.textContent = weightEntry ? 'Editar peso de este dia' : 'Agregar peso de este dia';
+  weightBtn.dataset.date = dateStr;
+
+  const modal = document.getElementById('day-detail-modal');
+  modal.dataset.date = dateStr;
+  modal.classList.add('open');
+}
+
+document.addEventListener('click', e => {
+  const row = e.target.closest('.compliance-row');
+  if (row) openDayDetail(row.dataset.date);
+});
+
+/* ---------- Editar / borrar registros ---------- */
+function deleteMeal(id) {
+  const m = state.meals.find(x => x.id === id);
+  state.meals = state.meals.filter(x => x.id !== id);
+  afterDataChange(m ? m.date : null);
+  toast('Comida eliminada.');
+}
+
+function deleteWorkout(id) {
+  const w = state.workouts.find(x => x.id === id);
+  state.workouts = state.workouts.filter(x => x.id !== id);
+  afterDataChange(w ? w.date : null);
+  toast('Entrenamiento eliminado.');
+}
+
+function deleteWeight(id) {
+  const w = state.weights.find(x => x.id === id);
+  state.weights = state.weights.filter(x => x.id !== id);
+  afterDataChange(w ? w.date : null);
+  toast('Peso eliminado.');
+}
+
+let editingMealId = null;
+
+function openMealEdit(id) {
+  const m = state.meals.find(x => x.id === id);
+  if (!m) return;
+  editingMealId = id;
+  document.getElementById('meal-edit-name').value = m.name;
+  document.getElementById('meal-edit-kcal').value = m.kcal;
+  document.getElementById('meal-edit-protein').value = m.protein;
+  document.getElementById('meal-edit-carbs').value = m.carbs;
+  document.getElementById('meal-edit-fat').value = m.fat;
+  document.getElementById('meal-edit-modal').classList.add('open');
+}
+
+function closeMealEdit() {
+  document.getElementById('meal-edit-modal').classList.remove('open');
+  editingMealId = null;
+}
+
+function saveMealEdit() {
+  const m = state.meals.find(x => x.id === editingMealId);
+  if (!m) return;
+  m.name = document.getElementById('meal-edit-name').value.trim() || m.name;
+  m.kcal = Number(document.getElementById('meal-edit-kcal').value) || 0;
+  m.protein = Number(document.getElementById('meal-edit-protein').value) || 0;
+  m.carbs = Number(document.getElementById('meal-edit-carbs').value) || 0;
+  m.fat = Number(document.getElementById('meal-edit-fat').value) || 0;
+  const dateStr = m.date;
+  closeMealEdit();
+  afterDataChange(dateStr);
+  toast('Comida actualizada.');
+}
+
+function deleteMealEdit() {
+  if (editingMealId) {
+    const id = editingMealId;
+    closeMealEdit();
+    deleteMeal(id);
+  }
+}
+
+document.addEventListener('click', e => {
+  const delMeal = e.target.closest('[data-delete-meal]');
+  if (delMeal) { e.stopPropagation(); deleteMeal(delMeal.dataset.deleteMeal); return; }
+  const delWorkout = e.target.closest('[data-delete-workout]');
+  if (delWorkout) { e.stopPropagation(); deleteWorkout(delWorkout.dataset.deleteWorkout); return; }
+  const delWeight = e.target.closest('[data-delete-weight]');
+  if (delWeight) { e.stopPropagation(); deleteWeight(delWeight.dataset.deleteWeight); return; }
+  const editEl = e.target.closest('[data-edit]');
+  if (editEl) { openMealEdit(editEl.dataset.edit); return; }
+});
 
 /* ---------- Render: Ajustes ---------- */
 function renderSettings() {
@@ -488,6 +864,22 @@ function renderSettings() {
   document.getElementById('set-target').value = p.targetWeight;
   document.getElementById('set-pace').value = p.pace;
   document.getElementById('set-hr').value = p.restingHR || '';
+  document.getElementById('set-bodyfat-current').value = p.bodyFatCurrent;
+  document.getElementById('set-bodyfat-target').value = p.bodyFatTarget;
+  document.getElementById('set-autobackup').value = p.autoBackupEnabled ? '1' : '0';
+
+  const statusEl = document.getElementById('notif-status');
+  if (statusEl) {
+    if (!('Notification' in window)) {
+      statusEl.textContent = 'Tu navegador no soporta notificaciones.';
+    } else if (Notification.permission === 'granted' && p.notificationsEnabled) {
+      statusEl.textContent = 'Activadas. Te aviso cuando abras la app despues de la hora de un recordatorio pendiente (no funciona con el telefono bloqueado sin abrir la app).';
+    } else if (Notification.permission === 'denied') {
+      statusEl.textContent = 'Bloqueadas por iOS. Actívalas en Ajustes del sistema > AlexFit > Notificaciones.';
+    } else {
+      statusEl.textContent = 'No activadas.';
+    }
+  }
 }
 
 function saveSettingsForm(prefix) {
@@ -498,40 +890,50 @@ function saveSettingsForm(prefix) {
   state.profile.pace = Number(document.getElementById(prefix + '-pace').value) || state.profile.pace;
   const hr = Number(document.getElementById(prefix + '-hr').value);
   state.profile.restingHR = hr > 0 ? hr : null;
+  const bfCurrent = document.getElementById(prefix + '-bodyfat-current');
+  const bfTarget = document.getElementById(prefix + '-bodyfat-target');
+  if (bfCurrent) state.profile.bodyFatCurrent = Number(bfCurrent.value) || state.profile.bodyFatCurrent;
+  if (bfTarget) state.profile.bodyFatTarget = Number(bfTarget.value) || state.profile.bodyFatTarget;
+  const ab = document.getElementById(prefix + '-autobackup');
+  if (ab) state.profile.autoBackupEnabled = ab.value === '1';
   const w = Number(document.getElementById(prefix + '-weight')?.value);
   if (w > 0) {
-    state.weights.push({ date: todayStr(), kg: w });
+    state.weights.push({ id: makeId(), date: todayStr(), kg: w });
   }
   state.profile.setupComplete = true;
   saveData();
 }
 
 /* ---------- Base de datos local de alimentos ---------- */
-/* [nombre, grupo, kcal/100g, proteina/100g, carbos/100g, grasa/100g, porcion sugerida en gramos] */
+/* [nombre, grupo, kcal/100g, proteina/100g, carbos/100g, grasa/100g, porcion sugerida en gramos]
+   Porciones corregidas y ampliadas con la tabla de equivalentes de tu nutriologo
+   (Gerardo Gonzalez - TABLA DE ALIMENTOS). */
 const FOOD_DB = [
-  ['Manzana', 'Frutas', 52, 0.3, 14, 0.2, 150],
-  ['Platano', 'Frutas', 89, 1.1, 23, 0.3, 120],
-  ['Naranja', 'Frutas', 47, 0.9, 12, 0.1, 150],
-  ['Fresa', 'Frutas', 32, 0.7, 8, 0.3, 100],
-  ['Uva', 'Frutas', 69, 0.7, 18, 0.2, 100],
+  ['Manzana', 'Frutas', 52, 0.3, 14, 0.2, 130],
+  ['Platano', 'Frutas', 89, 1.1, 23, 0.3, 90],
+  ['Naranja', 'Frutas', 47, 0.9, 12, 0.1, 130],
+  ['Fresa', 'Frutas', 32, 0.7, 8, 0.3, 140],
+  ['Uva', 'Frutas', 69, 0.7, 18, 0.2, 90],
   ['Sandia', 'Frutas', 30, 0.6, 8, 0.2, 150],
   ['Melon', 'Frutas', 34, 0.8, 8, 0.2, 150],
   ['Papaya', 'Frutas', 43, 0.5, 11, 0.3, 150],
-  ['Mango', 'Frutas', 60, 0.8, 15, 0.4, 120],
-  ['Piña', 'Frutas', 50, 0.5, 13, 0.1, 120],
-  ['Pera', 'Frutas', 57, 0.4, 15, 0.1, 150],
-  ['Kiwi', 'Frutas', 61, 1.1, 15, 0.5, 80],
-  ['Durazno', 'Frutas', 39, 0.9, 10, 0.3, 120],
+  ['Mango', 'Frutas', 60, 0.8, 15, 0.4, 100],
+  ['Piña', 'Frutas', 50, 0.5, 13, 0.1, 100],
+  ['Pera', 'Frutas', 57, 0.4, 15, 0.1, 130],
+  ['Kiwi', 'Frutas', 61, 1.1, 15, 0.5, 140],
+  ['Durazno', 'Frutas', 39, 0.9, 10, 0.3, 100],
   ['Guayaba', 'Frutas', 68, 2.6, 14, 1, 100],
   ['Mandarina', 'Frutas', 53, 0.8, 13, 0.3, 100],
   ['Limon', 'Frutas', 29, 1.1, 9, 0.3, 50],
   ['Toronja', 'Frutas', 42, 0.8, 11, 0.1, 150],
-  ['Ciruela', 'Frutas', 46, 0.7, 11, 0.3, 60],
+  ['Ciruela', 'Frutas', 46, 0.7, 11, 0.3, 100],
   ['Higo', 'Frutas', 74, 0.8, 19, 0.3, 60],
   ['Zarzamora', 'Frutas', 43, 1.4, 10, 0.5, 100],
   ['Arandano', 'Frutas', 57, 0.7, 14, 0.3, 100],
   ['Guanabana', 'Frutas', 66, 1, 17, 0.3, 150],
   ['Mamey', 'Frutas', 92, 1.6, 22, 0.5, 100],
+  ['Zapote negro', 'Frutas', 106, 2.8, 24, 0.4, 100],
+  ['Granada roja', 'Frutas', 83, 1.7, 19, 1.2, 100],
 
   ['Lechuga', 'Verduras', 15, 1.4, 3, 0.2, 80],
   ['Jitomate', 'Verduras', 18, 0.9, 4, 0.2, 100],
@@ -551,42 +953,59 @@ const FOOD_DB = [
   ['Ejote', 'Verduras', 31, 1.8, 7, 0.1, 80],
   ['Nopal', 'Verduras', 16, 1.3, 3, 0.1, 100],
   ['Rabano', 'Verduras', 16, 0.7, 3, 0.1, 50],
+  ['Calabaza', 'Verduras', 26, 1, 7, 0.1, 100],
+  ['Esparragos', 'Verduras', 20, 2.2, 4, 0.1, 90],
+  ['Jicama', 'Verduras', 38, 0.7, 9, 0.1, 100],
 
   ['Tortilla de maiz', 'Cereales y tuberculos', 218, 5.7, 44, 2.3, 30],
   ['Tortilla de harina', 'Cereales y tuberculos', 312, 8, 50, 8, 35],
   ['Pan blanco', 'Cereales y tuberculos', 265, 9, 49, 3.2, 30],
   ['Pan integral', 'Cereales y tuberculos', 247, 13, 41, 3.4, 30],
-  ['Arroz cocido', 'Cereales y tuberculos', 130, 2.7, 28, 0.3, 150],
-  ['Pasta cocida', 'Cereales y tuberculos', 131, 5, 25, 1.1, 150],
+  ['Arroz cocido', 'Cereales y tuberculos', 130, 2.7, 28, 0.3, 90],
+  ['Pasta cocida', 'Cereales y tuberculos', 131, 5, 25, 1.1, 90],
   ['Avena', 'Cereales y tuberculos', 389, 17, 66, 7, 40],
-  ['Papa cocida', 'Cereales y tuberculos', 87, 2, 20, 0.1, 150],
-  ['Camote', 'Cereales y tuberculos', 86, 1.6, 20, 0.1, 120],
-  ['Elote', 'Cereales y tuberculos', 96, 3.4, 21, 1.5, 100],
+  ['Papa cocida', 'Cereales y tuberculos', 87, 2, 20, 0.1, 90],
+  ['Camote', 'Cereales y tuberculos', 86, 1.6, 20, 0.1, 80],
+  ['Elote', 'Cereales y tuberculos', 96, 3.4, 21, 1.5, 80],
   ['Galletas marias', 'Cereales y tuberculos', 433, 8, 75, 10, 25],
   ['Cereal de caja', 'Cereales y tuberculos', 380, 7, 84, 1, 30],
+  ['Quinoa cocida', 'Cereales y tuberculos', 120, 4.4, 21, 1.9, 90],
+  ['Bolillo', 'Cereales y tuberculos', 274, 9, 55, 1.7, 20],
+  ['Granola', 'Cereales y tuberculos', 471, 10, 64, 20, 25],
+  ['Tostada horneada', 'Cereales y tuberculos', 384, 10, 78, 2.5, 20],
 
   ['Frijol cocido', 'Leguminosas', 127, 8.7, 23, 0.5, 120],
   ['Garbanzo cocido', 'Leguminosas', 164, 8.9, 27, 2.6, 120],
   ['Lenteja cocida', 'Leguminosas', 116, 9, 20, 0.4, 120],
   ['Haba cocida', 'Leguminosas', 110, 7.6, 20, 0.5, 120],
   ['Soya cocida', 'Leguminosas', 173, 16.6, 9.9, 9, 100],
+  ['Chicharo cocido', 'Leguminosas', 84, 5.4, 15, 0.4, 120],
 
-  ['Pechuga de pollo', 'Origen animal', 165, 31, 0, 3.6, 100],
-  ['Carne de res molida', 'Origen animal', 250, 26, 0, 15, 100],
+  ['Pechuga de pollo', 'Origen animal', 165, 31, 0, 3.6, 70],
+  ['Pierna de pollo sin piel', 'Origen animal', 172, 24, 0, 8, 80],
+  ['Carne de res molida', 'Origen animal', 250, 26, 0, 15, 50],
+  ['Bistec de res', 'Origen animal', 217, 26, 0, 12, 70],
   ['Huevo', 'Origen animal', 155, 13, 1.1, 11, 50],
-  ['Atun en agua', 'Origen animal', 116, 26, 0, 1, 80],
-  ['Salmon', 'Origen animal', 208, 20, 0, 13, 100],
-  ['Pescado blanco', 'Origen animal', 96, 20, 0, 1.5, 100],
-  ['Camaron', 'Origen animal', 99, 24, 0.2, 0.3, 90],
+  ['Claras de huevo', 'Origen animal', 52, 11, 0.7, 0.2, 100],
+  ['Atun en agua', 'Origen animal', 116, 26, 0, 1, 50],
+  ['Atun fresco', 'Origen animal', 144, 23, 0, 5, 50],
+  ['Salmon', 'Origen animal', 208, 20, 0, 13, 70],
+  ['Pescado blanco', 'Origen animal', 96, 20, 0, 1.5, 90],
+  ['Camaron', 'Origen animal', 99, 24, 0.2, 0.3, 80],
+  ['Cecina', 'Origen animal', 155, 28, 0, 4, 40],
   ['Jamon', 'Origen animal', 145, 18, 2, 7, 40],
-  ['Queso panela', 'Origen animal', 250, 18, 2, 19, 40],
+  ['Jamon de pavo', 'Origen animal', 105, 17, 3, 2.5, 40],
+  ['Queso panela', 'Origen animal', 250, 18, 2, 19, 50],
   ['Queso oaxaca', 'Origen animal', 344, 25, 2, 27, 30],
+  ['Queso cottage', 'Origen animal', 98, 11, 3.4, 4.3, 100],
   ['Tofu', 'Origen animal', 76, 8, 1.9, 4.8, 100],
 
   ['Leche entera', 'Leche', 61, 3.2, 4.8, 3.3, 240],
   ['Leche descremada', 'Leche', 34, 3.4, 5, 0.1, 240],
+  ['Leche deslactosada', 'Leche', 50, 3.4, 5, 1.6, 240],
   ['Yogurt natural', 'Leche', 61, 3.5, 4.7, 3.3, 200],
   ['Yogurt griego', 'Leche', 59, 10, 3.6, 0.4, 170],
+  ['Jocoque', 'Leche', 62, 3.3, 4.7, 3.5, 200],
   ['Leche de almendra', 'Leche', 17, 0.6, 0.6, 1.2, 240],
 
   ['Aceite de oliva', 'Aceites y grasas', 884, 0, 0, 100, 13],
@@ -598,11 +1017,15 @@ const FOOD_DB = [
   ['Almendra', 'Aceites y grasas', 579, 21, 22, 50, 15],
   ['Cacahuate', 'Aceites y grasas', 567, 26, 16, 49, 15],
   ['Nuez', 'Aceites y grasas', 654, 15, 14, 65, 15],
+  ['Aceituna', 'Aceites y grasas', 115, 0.8, 6, 11, 20],
+  ['Semilla de calabaza', 'Aceites y grasas', 559, 30, 11, 49, 15],
 
   ['Azucar', 'Azucares', 387, 0, 100, 0, 10],
   ['Miel', 'Azucares', 304, 0.3, 82, 0, 15],
   ['Mermelada', 'Azucares', 250, 0.4, 65, 0.1, 20],
-  ['Chocolate', 'Azucares', 546, 4.9, 61, 31, 20]
+  ['Chocolate', 'Azucares', 546, 4.9, 61, 31, 20],
+  ['Cajeta', 'Azucares', 315, 6, 60, 6, 15],
+  ['Piloncillo', 'Azucares', 380, 0, 98, 0, 10]
 ];
 
 function normalizeText(s) {
@@ -612,6 +1035,55 @@ function normalizeText(s) {
 function searchLocalFoods(query) {
   const q = normalizeText(query);
   return FOOD_DB.filter(f => normalizeText(f[0]).includes(q)).slice(0, 15);
+}
+
+/* ---------- Comidas frecuentes: agregar de nuevo en un toque ---------- */
+function frequentFoods(limit = 6) {
+  const map = new Map();
+  state.meals.forEach(m => {
+    if (!map.has(m.name)) {
+      map.set(m.name, { name: m.name, kcal: m.kcal, protein: m.protein, carbs: m.carbs, fat: m.fat, group: m.group || null, qty: m.qty || null, count: 0 });
+    }
+    const entry = map.get(m.name);
+    entry.count++;
+    entry.kcal = m.kcal; entry.protein = m.protein; entry.carbs = m.carbs; entry.fat = m.fat;
+    entry.group = m.group || entry.group; entry.qty = m.qty || entry.qty;
+  });
+  return [...map.values()].sort((a, b) => b.count - a.count).slice(0, limit);
+}
+
+function renderFrequentFoods() {
+  const el = document.getElementById('frequent-foods');
+  if (!el) return;
+  const freq = frequentFoods();
+  if (freq.length === 0) {
+    el.innerHTML = '<p class="muted-text" style="font-size:11px;padding:2px 4px 4px;">Cuando repitas comidas, apareceran aqui para agregarlas en un toque.</p>';
+    return;
+  }
+  el.innerHTML = '';
+  freq.forEach(f => {
+    const row = document.createElement('div');
+    row.className = 'food-row';
+    row.innerHTML = `
+      <div class="food-info">
+        <p class="food-name">${f.name}</p>
+        <p class="group-example">${f.kcal} kcal · usado ${f.count}x</p>
+      </div>
+      <button class="add-food-btn repeat-food-btn">+</button>
+    `;
+    row.querySelector('.repeat-food-btn').addEventListener('click', () => repeatFood(f));
+    el.appendChild(row);
+  });
+}
+
+function repeatFood(f) {
+  const meal = { id: makeId(), date: selectedDate, name: f.name, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, group: f.group, qty: f.qty };
+  state.meals.push(meal);
+  if (f.group && f.qty) {
+    state.smaeLog.push({ date: selectedDate, group: f.group, count: f.qty });
+  }
+  afterDataChange(selectedDate);
+  toast(`Agregado de nuevo: ${f.name} (${f.kcal} kcal)`);
 }
 
 /* ---------- Agregar comida ---------- */
@@ -732,23 +1204,25 @@ function confirmQtyModal() {
   const n = pendingProduct.nutriments;
   const factor = grams / 100;
   const meal = {
-    date: todayStr(),
+    id: makeId(),
+    date: selectedDate,
     name: pendingProduct.product_name,
     kcal: Math.round((n['energy-kcal_100g'] || 0) * factor),
     protein: Math.round((n['proteins_100g'] || 0) * factor),
     carbs: Math.round((n['carbohydrates_100g'] || 0) * factor),
-    fat: Math.round((n['fat_100g'] || 0) * factor)
+    fat: Math.round((n['fat_100g'] || 0) * factor),
+    group: pendingGroup || null,
+    qty: pendingDefGrams ? qty : null
   };
   state.meals.push(meal);
   if (pendingGroup && pendingDefGrams) {
-    state.smaeLog.push({ date: todayStr(), group: pendingGroup, count: qty });
+    state.smaeLog.push({ date: selectedDate, group: pendingGroup, count: qty });
   }
-  saveData();
-  renderRecentMeals();
-  renderDashboard();
   const qtyLabel = pendingDefGrams ? `${qty} porcion${qty === 1 ? '' : 'es'}` : `${grams}g`;
-  toast(`Agregado: ${meal.name} (${qtyLabel}, ${meal.kcal} kcal)`);
+  const dateLabel = selectedDate === todayStr() ? '' : ` (${formatDateLabel(selectedDate)})`;
   closeQtyModal();
+  afterDataChange(selectedDate);
+  toast(`Agregado: ${meal.name} (${qtyLabel}, ${meal.kcal} kcal)${dateLabel}`);
 }
 
 function toast(msg) {
@@ -764,13 +1238,19 @@ function toast(msg) {
 }
 
 function renderRecentMeals() {
-  const today = todayStr();
   const list = document.getElementById('recent-meals');
+  if (!list) return;
   list.innerHTML = '';
-  mealsForDate(today).slice().reverse().forEach(m => {
+  mealsForDate(selectedDate).slice().reverse().forEach(m => {
     const row = document.createElement('div');
-    row.className = 'food-row';
-    row.innerHTML = `<span class="food-name">${m.name}</span><span class="group-example">${m.kcal} kcal</span>`;
+    row.className = 'food-row editable-row';
+    row.innerHTML = `
+      <span class="food-name" data-edit="${m.id}">${m.name}</span>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="group-example">${m.kcal} kcal</span>
+        <button class="row-delete-btn" data-delete-meal="${m.id}" aria-label="Eliminar">${iconSvg('xmark', 13)}</button>
+      </div>
+    `;
     list.appendChild(row);
   });
 }
@@ -785,14 +1265,13 @@ function addManualFood() {
     toast('Escribe al menos el nombre y las calorias.');
     return;
   }
-  state.meals.push({ date: todayStr(), name, kcal, protein, carbs, fat });
-  saveData();
-  renderRecentMeals();
+  state.meals.push({ id: makeId(), date: selectedDate, name, kcal, protein, carbs, fat });
   document.getElementById('manual-name').value = '';
   document.getElementById('manual-kcal').value = '';
   document.getElementById('manual-protein').value = '';
   document.getElementById('manual-carbs').value = '';
   document.getElementById('manual-fat').value = '';
+  afterDataChange(selectedDate);
 }
 
 /* ---------- Registrar entrenamiento ---------- */
@@ -825,34 +1304,134 @@ function saveWorkout() {
   const duration = Number(document.getElementById('workout-duration').value) || 0;
   const kcal = Number(document.getElementById('workout-kcal-input').value) || 0;
   state.workouts.push({
-    date: todayStr(), muscles: [...selectedMuscles], duration, kcal
+    id: makeId(), date: selectedDate, muscles: [...selectedMuscles], duration, kcal
   });
-  saveData();
   selectedMuscles = [];
   document.querySelectorAll('.muscle-chip').forEach(c => c.classList.remove('selected'));
   document.getElementById('workout-duration').value = '';
   document.getElementById('workout-kcal-input').value = '';
-  toast('Entrenamiento guardado.');
-  showScreen('screen-dashboard');
+  const wasToday = selectedDate === todayStr();
+  const d = selectedDate;
+  afterDataChange(d);
+  toast('Entrenamiento guardado' + (wasToday ? '.' : ` (${formatDateLabel(d)}).`));
 }
 
-/* ---------- Export / Import ---------- */
-function exportBackup() {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+function renderRecentWorkouts() {
+  const list = document.getElementById('recent-workouts');
+  if (!list) return;
+  list.innerHTML = '';
+  workoutsForDate(selectedDate).slice().reverse().forEach(w => {
+    const row = document.createElement('div');
+    row.className = 'food-row';
+    row.innerHTML = `
+      <span class="food-name">${w.muscles.join(', ')}</span>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="group-example">${w.kcal} kcal · ${w.duration} min</span>
+        <button class="row-delete-btn" data-delete-workout="${w.id}" aria-label="Eliminar">${iconSvg('xmark', 13)}</button>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+}
+
+/* ---------- Registro rapido de peso (desde la tarjeta del dashboard o el detalle de un dia) ---------- */
+let pendingWeightDate = null;
+
+function openWeightModal(date) {
+  pendingWeightDate = date || todayStr();
+  const isToday = pendingWeightDate === todayStr();
+  document.getElementById('weight-modal-title').textContent = isToday ? 'Registrar peso' : `Registrar peso - ${formatDateLabel(pendingWeightDate)}`;
+  const input = document.getElementById('weight-modal-input');
+  const existing = state.weights.find(w => w.date === pendingWeightDate);
+  input.value = existing ? existing.kg : (getLatestWeight() || '');
+  document.getElementById('weight-modal').classList.add('open');
+  input.focus();
+}
+
+function closeWeightModal() {
+  document.getElementById('weight-modal').classList.remove('open');
+  pendingWeightDate = null;
+}
+
+function confirmWeightModal() {
+  const v = Number(document.getElementById('weight-modal-input').value);
+  if (!v || v <= 0) {
+    toast('Escribe un peso valido.');
+    return;
+  }
+  const date = pendingWeightDate || todayStr();
+  const existing = state.weights.find(w => w.date === date);
+  if (existing) existing.kg = v;
+  else state.weights.push({ id: makeId(), date, kg: v });
+  closeWeightModal();
+  afterDataChange(date);
+  toast('Peso guardado.');
+}
+
+/* ---------- Respaldo automatico a iCloud (via panel de compartir de iOS) ---------- */
+function makeBackupBlob() {
+  return new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+}
+
+async function shareBackupToFiles() {
+  const filename = `alexfit-respaldo-${todayStr()}.json`;
+  const blob = makeBackupBlob();
+  try {
+    if (window.File && navigator.canShare) {
+      const file = new File([blob], filename, { type: 'application/json' });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'Respaldo AlexFit' });
+        toast('Elige "Guardar en Archivos" y despues iCloud Drive.');
+        markBackupDoneToday();
+        return;
+      }
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return; // el usuario cerro el panel de compartir
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `nutritrack-backup-${todayStr()}.json`;
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+  toast('Respaldo descargado. Muevelo a iCloud Drive desde la app Archivos.');
+  markBackupDoneToday();
 }
 
+function markBackupDoneToday() {
+  state.profile.lastBackupPromptDate = todayStr();
+  saveData();
+  hideBackupBanner();
+}
+
+function hideBackupBanner() {
+  const b = document.getElementById('backup-banner');
+  if (b) b.style.display = 'none';
+}
+
+function maybeShowBackupBanner() {
+  const p = state.profile;
+  const banner = document.getElementById('backup-banner');
+  if (!banner) return;
+  const hasData = state.meals.length || state.workouts.length || state.weights.length;
+  if (p.autoBackupEnabled && hasData && p.lastBackupPromptDate !== todayStr()) {
+    banner.style.display = 'flex';
+  } else {
+    banner.style.display = 'none';
+  }
+}
+
+/* ---------- Export / Import ---------- */
 function importBackup(file) {
   const reader = new FileReader();
   reader.onload = () => {
     try {
       const parsed = JSON.parse(reader.result);
       state = Object.assign(defaultData(), parsed);
+      state.meals.forEach(m => { if (!m.id) m.id = makeId(); });
+      state.workouts.forEach(w => { if (!w.id) w.id = makeId(); });
+      state.weights.forEach(w => { if (!w.id) w.id = makeId(); });
       saveData();
       toast('Respaldo restaurado.');
       showScreen('screen-dashboard');
@@ -861,6 +1440,40 @@ function importBackup(file) {
     }
   };
   reader.readAsText(file);
+}
+
+function loadXLSXLib() {
+  return new Promise((resolve, reject) => {
+    if (window.XLSX) return resolve();
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('No se pudo cargar Excel. Revisa tu conexion.'));
+    document.head.appendChild(s);
+  });
+}
+
+async function exportExcel() {
+  try {
+    await loadXLSXLib();
+    const wb = XLSX.utils.book_new();
+    const mealsData = [...state.meals].sort((a, b) => a.date.localeCompare(b.date)).map(m => ({
+      Fecha: m.date, Alimento: m.name, Kcal: m.kcal, 'Proteina (g)': m.protein, 'Carbohidratos (g)': m.carbs, 'Grasa (g)': m.fat
+    }));
+    const workoutsData = [...state.workouts].sort((a, b) => a.date.localeCompare(b.date)).map(w => ({
+      Fecha: w.date, Musculos: w.muscles.join(', '), 'Duracion (min)': w.duration, 'Kcal quemadas': w.kcal
+    }));
+    const weightsData = [...state.weights].sort((a, b) => a.date.localeCompare(b.date)).map(w => ({
+      Fecha: w.date, 'Peso (kg)': w.kg
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(mealsData.length ? mealsData : [{ Fecha: '', Alimento: '', Kcal: '', 'Proteina (g)': '', 'Carbohidratos (g)': '', 'Grasa (g)': '' }]), 'Comidas');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(workoutsData.length ? workoutsData : [{ Fecha: '', Musculos: '', 'Duracion (min)': '', 'Kcal quemadas': '' }]), 'Entrenamientos');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(weightsData.length ? weightsData : [{ Fecha: '', 'Peso (kg)': '' }]), 'Peso');
+    XLSX.writeFile(wb, `alexfit-datos-${todayStr()}.xlsx`);
+    toast('Excel descargado.');
+  } catch (e) {
+    toast(e.message || 'No se pudo exportar.');
+  }
 }
 
 /* ---------- Inicializacion ---------- */
@@ -885,24 +1498,49 @@ function init() {
   document.getElementById('workout-duration').addEventListener('input', updateWorkoutEstimate);
   document.getElementById('save-workout-btn').addEventListener('click', saveWorkout);
 
-  document.getElementById('weight-card').addEventListener('click', () => showScreen('screen-history'));
+  document.getElementById('weight-card').addEventListener('click', () => openWeightModal(todayStr()));
+  document.getElementById('weight-modal-cancel').addEventListener('click', closeWeightModal);
+  document.getElementById('weight-modal-confirm').addEventListener('click', confirmWeightModal);
+  document.getElementById('day-detail-weight-btn').addEventListener('click', e => openWeightModal(e.target.dataset.date));
+
+  document.getElementById('meal-edit-cancel').addEventListener('click', closeMealEdit);
+  document.getElementById('meal-edit-save').addEventListener('click', saveMealEdit);
+  document.getElementById('meal-edit-delete').addEventListener('click', deleteMealEdit);
 
   document.getElementById('settings-save-btn').addEventListener('click', () => {
     saveSettingsForm('set');
     showScreen('screen-dashboard');
   });
+  document.getElementById('notif-enable-btn').addEventListener('click', requestNotifPermission);
 
   document.getElementById('qty-modal-cancel').addEventListener('click', closeQtyModal);
   document.getElementById('qty-modal-confirm').addEventListener('click', confirmQtyModal);
 
-  document.getElementById('export-btn').addEventListener('click', exportBackup);
+  document.getElementById('day-detail-close').addEventListener('click', () => {
+    document.getElementById('day-detail-modal').classList.remove('open');
+  });
+
+  document.querySelectorAll('.date-nav-prev').forEach(btn => btn.addEventListener('click', () => shiftSelectedDate(-1)));
+  document.querySelectorAll('.date-nav-next').forEach(btn => btn.addEventListener('click', () => shiftSelectedDate(1)));
+
+  document.getElementById('export-btn').addEventListener('click', shareBackupToFiles);
+  document.getElementById('export-excel-btn').addEventListener('click', exportExcel);
   document.getElementById('import-input').addEventListener('change', e => {
     if (e.target.files[0]) importBackup(e.target.files[0]);
   });
+  document.getElementById('backup-banner-save').addEventListener('click', shareBackupToFiles);
+  document.getElementById('backup-banner-dismiss').addEventListener('click', markBackupDoneToday);
 
   document.getElementById('onboarding-save-btn').addEventListener('click', () => {
     saveSettingsForm('ob');
     showScreen('screen-dashboard');
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.profile.setupComplete) {
+      checkDueReminders();
+      if (document.getElementById('screen-dashboard').classList.contains('active')) renderDashboard();
+    }
   });
 
   if (!state.profile.setupComplete) {
@@ -910,7 +1548,7 @@ function init() {
   } else {
     showScreen('screen-dashboard');
   }
-  renderRecentMeals();
+  refreshDateNav();
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});

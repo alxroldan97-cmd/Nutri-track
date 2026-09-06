@@ -277,3 +277,68 @@ html, body {
   text-align: center;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.date-nav {
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  margin: 2px 0 12px;
+}
+.date-nav-btn {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 0.5px solid var(--border); background: var(--surface);
+  color: var(--text); font-size: 16px; cursor: pointer;
+}
+.date-nav-next.disabled { opacity: 0.35; pointer-events: none; }
+.date-nav-label { font-size: 13px; font-weight: 600; min-width: 96px; text-align: center; }
+
+.compliance-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 4px; border-bottom: 0.5px solid var(--border);
+  cursor: pointer;
+}
+.compliance-icon {
+  width: 26px; height: 26px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; font-size: 12px;
+}
+.compliance-icon.ok { background: rgba(29,158,117,0.16); color: var(--accent); }
+.compliance-icon.bad { background: rgba(193,80,46,0.16); color: #C1502E; }
+.compliance-icon.empty { background: var(--border); color: var(--text-muted); }
+.compliance-day { font-size: 13px; font-weight: 500; width: 64px; text-transform: capitalize; }
+.compliance-kcal { flex: 1; text-align: right; font-size: 12px; }
+
+.bars-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 4px; padding: 8px 2px 0; height: 74px; }
+.bar-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; flex: 1; height: 100%; }
+.bar { width: 100%; max-width: 18px; border-radius: 4px 4px 0 0; }
+.bar-ok { background: var(--accent); }
+.bar-bad { background: #C1502E; }
+.bar-empty { background: var(--border); }
+.bar-label { font-size: 9px; color: var(--text-muted); margin-top: 4px; }
+
+.reminder-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 2px; border-bottom: 0.5px solid var(--border);
+  cursor: pointer; font-size: 13px;
+}
+.reminder-row:last-child { border-bottom: none; }
+.reminder-check {
+  width: 20px; height: 20px; border-radius: 50%;
+  border: 1.5px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; color: #04342C;
+}
+.reminder-row.done .reminder-check { background: var(--accent); border-color: var(--accent); }
+.reminder-row.done .reminder-label { color: var(--text-muted); text-decoration: line-through; }
+.reminder-time { color: var(--text-muted); font-size: 10px; margin-left: 4px; }
+
+.backup-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: rgba(29,158,117,0.1); border: 0.5px solid var(--accent);
+  border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 12px;
+}
+
+.food-row.editable-row { cursor: pointer; }
+.row-delete-btn {
+  border: none; background: none; color: var(--text-muted);
+  cursor: pointer; padding: 4px; flex-shrink: 0;
+}
+.row-delete-btn:active { color: #C1502E; }
