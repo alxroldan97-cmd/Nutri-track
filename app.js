@@ -10,7 +10,8 @@ const ICONS = {
   candy: '<rect x="9" y="9" width="6" height="6" transform="rotate(45 12 12)"/>',
   check: '<path d="M20 6L9 17l-5-5"/>',
   xmark: '<path d="M18 6L6 18"/><path d="M6 6l12 12"/>',
-  pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>'
+  pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+  pencil: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/><path d="M15 5l4 4"/>'
 };
 
 function iconSvg(name, size) {
@@ -1505,7 +1506,7 @@ function renderFrequentFoods() {
         <p class="group-example">${f.kcal} kcal · usado ${f.count}x</p>
       </div>
       <button class="pin-btn${pinned ? ' pinned' : ''}" data-toggle-pin-food="${idx}" aria-label="Anclar al dashboard">${iconSvg('pin', 15)}</button>
-      <button class="add-food-btn repeat-food-btn">+</button>
+      <button class="preset-add-btn repeat-food-btn" aria-label="Agregar ${f.name}">+</button>
     `;
     row.querySelector('.repeat-food-btn').addEventListener('click', () => repeatFood(f));
     el.appendChild(row);
@@ -1642,6 +1643,7 @@ function renderMealPresets() {
         <p class="preset-sub">${Math.round(t.kcal)} kcal · P${Math.round(t.protein)} C${Math.round(t.carbs)} G${Math.round(t.fat)} · ${p.items.length} alimento${p.items.length === 1 ? '' : 's'}</p>
       </div>
       <button class="pin-btn${p.pinned ? ' pinned' : ''}" data-toggle-pin-preset="${p.id}" aria-label="Anclar al dashboard">${iconSvg('pin', 15)}</button>
+      <button class="preset-del-btn" data-edit-preset="${p.id}" aria-label="Editar comida">${iconSvg('pencil', 14)}</button>
       <button class="preset-del-btn" data-delete-preset="${p.id}" aria-label="Eliminar comida">${iconSvg('xmark', 14)}</button>
       <button class="preset-add-btn" data-log-preset="${p.id}" aria-label="Agregar ${p.name}">+</button>
     `;
@@ -1756,18 +1758,24 @@ function renderDietChecklist(date) {
 
 /* ---------- Crear una comida nueva (preset) ---------- */
 let presetDraftItems = [];
+let editingPresetId = null;
 
-function openPresetModal() {
-  presetDraftItems = [];
-  document.getElementById('preset-name-input').value = '';
+function openPresetModal(presetId) {
+  editingPresetId = presetId || null;
+  const existing = editingPresetId ? state.mealPresets.find(p => p.id === editingPresetId) : null;
+  presetDraftItems = existing ? existing.items.map(i => ({ ...i })) : [];
+  document.getElementById('preset-name-input').value = existing ? existing.name : '';
   document.getElementById('preset-search-input').value = '';
   document.getElementById('preset-search-results').innerHTML = '';
+  document.getElementById('preset-modal-title').textContent = existing ? 'Editar comida' : 'Nueva comida';
+  document.getElementById('preset-save').textContent = existing ? 'Guardar cambios' : 'Guardar comida';
   renderPresetDraftItems();
   document.getElementById('preset-modal').classList.add('open');
 }
 
 function closePresetModal() {
   document.getElementById('preset-modal').classList.remove('open');
+  editingPresetId = null;
 }
 
 function renderPresetDraftItems() {
@@ -1791,6 +1799,28 @@ function renderPresetDraftItems() {
 function searchPresetFood(query) {
   const resultsEl = document.getElementById('preset-search-results');
   resultsEl.innerHTML = '';
+  const qNorm = normalizeText(query);
+  /* Tus propios alimentos (los que has registrado antes, incluidos los que
+     armas a mano en "Agregar alimento manual") tambien se pueden usar como
+     ingrediente de una comida nueva, no solo el catalogo SMAE. */
+  const mine = frequentFoods().filter(f => normalizeText(f.name).includes(qNorm)).slice(0, 8);
+  mine.forEach(f => {
+    const row = document.createElement('div');
+    row.className = 'food-row';
+    row.innerHTML = `
+      <div class="food-info">
+        <p class="food-name">${f.name}</p>
+        <p class="group-example">${f.kcal} kcal · tuyo</p>
+      </div>
+      <button class="add-food-btn">Agregar</button>
+    `;
+    row.querySelector('.add-food-btn').addEventListener('click', () => {
+      presetDraftItems.push({ name: f.name, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, group: f.group || null, qty: f.qty || null });
+      renderPresetDraftItems();
+      toast(`Agregado a la comida: ${f.name}`);
+    });
+    resultsEl.appendChild(row);
+  });
   const local = searchLocalFoods(query);
   local.forEach(f => {
     const [name, group, kcal100, protein100, carbs100, fat100, defGrams] = f;
@@ -1811,7 +1841,7 @@ function searchPresetFood(query) {
     });
     resultsEl.appendChild(row);
   });
-  if (local.length === 0) {
+  if (mine.length === 0 && local.length === 0) {
     resultsEl.innerHTML = '<p class="muted-text" style="padding:8px 4px;">Sin resultados en tu base local.</p>';
   }
 }
@@ -1820,11 +1850,18 @@ function savePreset() {
   const name = document.getElementById('preset-name-input').value.trim();
   if (!name) { toast('Ponle un nombre a la comida.'); return; }
   if (presetDraftItems.length === 0) { toast('Agrega al menos un alimento.'); return; }
-  state.mealPresets.push({ id: makeId(), name, source: 'custom', items: presetDraftItems.map(i => ({ ...i })) });
+  const existing = editingPresetId ? state.mealPresets.find(p => p.id === editingPresetId) : null;
+  if (existing) {
+    existing.name = name;
+    existing.items = presetDraftItems.map(i => ({ ...i }));
+  } else {
+    state.mealPresets.push({ id: makeId(), name, source: 'custom', pinned: false, items: presetDraftItems.map(i => ({ ...i })) });
+  }
   saveData();
   closePresetModal();
   renderMealPresets();
-  toast(`"${name}" guardada en Comidas.`);
+  renderDietChecklist(todayStr());
+  toast(existing ? `"${name}" actualizada.` : `"${name}" guardada en Comidas.`);
 }
 
 /* ---------- Agregar comida ---------- */
@@ -2260,7 +2297,7 @@ function init() {
     });
   });
 
-  document.getElementById('create-preset-btn').addEventListener('click', openPresetModal);
+  document.getElementById('create-preset-btn').addEventListener('click', () => openPresetModal());
   document.getElementById('preset-cancel').addEventListener('click', closePresetModal);
   document.getElementById('preset-save').addEventListener('click', savePreset);
   document.getElementById('preset-search-input').addEventListener('input', e => {
@@ -2283,6 +2320,8 @@ function init() {
     if (logBtn) { logPreset(logBtn.dataset.logPreset); return; }
     const delPreset = e.target.closest('[data-delete-preset]');
     if (delPreset) { e.stopPropagation(); deletePreset(delPreset.dataset.deletePreset); return; }
+    const editPreset = e.target.closest('[data-edit-preset]');
+    if (editPreset) { e.stopPropagation(); openPresetModal(editPreset.dataset.editPreset); return; }
     const delDraft = e.target.closest('[data-remove-draft]');
     if (delDraft) { presetDraftItems.splice(Number(delDraft.dataset.removeDraft), 1); renderPresetDraftItems(); return; }
     const pinPreset = e.target.closest('[data-toggle-pin-preset]');
