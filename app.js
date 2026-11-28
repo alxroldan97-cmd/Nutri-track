@@ -60,9 +60,278 @@ function defaultData() {
     workouts: [],
     smaeLog: [],
     reminderChecks: [],
-    notifiedLog: []
+    notifiedLog: [],
+    mealPresets: []
   };
 }
+
+const DIET_PRESETS_SEED = [
+  {
+    "key": "desayuno",
+    "name": "Desayuno (Dieta 1)",
+    "items": [
+      {
+        "name": "Huevo",
+        "kcal": 68,
+        "protein": 6,
+        "carbs": 1,
+        "fat": 5,
+        "group": "Origen animal",
+        "qty": 0.87
+      },
+      {
+        "name": "Claras de huevo (2)",
+        "kcal": 29,
+        "protein": 6,
+        "carbs": 0,
+        "fat": 0,
+        "group": "Origen animal",
+        "qty": 0.57
+      },
+      {
+        "name": "Champiñon",
+        "kcal": 16,
+        "protein": 2,
+        "carbs": 2,
+        "fat": 0,
+        "group": "Verduras",
+        "qty": 0.87
+      },
+      {
+        "name": "Tortilla de maiz (2)",
+        "kcal": 114,
+        "protein": 3,
+        "carbs": 23,
+        "fat": 1,
+        "group": "Cereales y tuberculos",
+        "qty": 1.73
+      },
+      {
+        "name": "Aguacate (1/3 pieza)",
+        "kcal": 56,
+        "protein": 1,
+        "carbs": 3,
+        "fat": 5,
+        "group": "Aceites y grasas",
+        "qty": 0.58
+      },
+      {
+        "name": "Leche de almendra (1/2 taza)",
+        "kcal": 17,
+        "protein": 1,
+        "carbs": 1,
+        "fat": 1,
+        "group": "Leche",
+        "qty": 0.43
+      },
+      {
+        "name": "Fresa",
+        "kcal": 39,
+        "protein": 1,
+        "carbs": 10,
+        "fat": 0,
+        "group": "Frutas",
+        "qty": 0.87
+      }
+    ]
+  },
+  {
+    "key": "colacion_am",
+    "name": "Colación media mañana (Dieta 1)",
+    "items": [
+      {
+        "name": "Tostada horneada (2)",
+        "kcal": 134,
+        "protein": 3,
+        "carbs": 27,
+        "fat": 1,
+        "group": "Cereales y tuberculos",
+        "qty": 1.73
+      },
+      {
+        "name": "Atun en agua (1 sobre)",
+        "kcal": 61,
+        "protein": 14,
+        "carbs": 0,
+        "fat": 1,
+        "group": "Origen animal",
+        "qty": 1.04
+      }
+    ]
+  },
+  {
+    "key": "comida",
+    "name": "Comida (Dieta 1)",
+    "items": [
+      {
+        "name": "Pechuga de pollo",
+        "kcal": 215,
+        "protein": 41,
+        "carbs": 0,
+        "fat": 4,
+        "group": "Origen animal",
+        "qty": 1.86
+      },
+      {
+        "name": "Calabaza",
+        "kcal": 23,
+        "protein": 1,
+        "carbs": 6,
+        "fat": 0,
+        "group": "Verduras",
+        "qty": 0.87
+      },
+      {
+        "name": "Espinaca (2 tazas)",
+        "kcal": 24,
+        "protein": 3,
+        "carbs": 4,
+        "fat": 0,
+        "group": "Verduras",
+        "qty": 1.73
+      },
+      {
+        "name": "Arroz al vapor (1 taza)",
+        "kcal": 101,
+        "protein": 2,
+        "carbs": 22,
+        "fat": 0,
+        "group": "Cereales y tuberculos",
+        "qty": 0.87
+      },
+      {
+        "name": "Tortilla de maiz",
+        "kcal": 56,
+        "protein": 2,
+        "carbs": 11,
+        "fat": 1,
+        "group": "Cereales y tuberculos",
+        "qty": 0.87
+      },
+      {
+        "name": "Lenteja cocida (1/2 taza)",
+        "kcal": 61,
+        "protein": 4,
+        "carbs": 10,
+        "fat": 0,
+        "group": "Leguminosas",
+        "qty": 0.43
+      },
+      {
+        "name": "Melon",
+        "kcal": 44,
+        "protein": 1,
+        "carbs": 10,
+        "fat": 0,
+        "group": "Frutas",
+        "qty": 0.87
+      },
+      {
+        "name": "Almendra (10 piezas)",
+        "kcal": 75,
+        "protein": 3,
+        "carbs": 3,
+        "fat": 7,
+        "group": "Aceites y grasas",
+        "qty": 0.87
+      }
+    ]
+  },
+  {
+    "key": "colacion_pm",
+    "name": "Colación media tarde (Dieta 1)",
+    "items": [
+      {
+        "name": "Manzana verde",
+        "kcal": 59,
+        "protein": 0,
+        "carbs": 16,
+        "fat": 0,
+        "group": "Frutas",
+        "qty": 0.87
+      },
+      {
+        "name": "Jicama rallada (1 taza)",
+        "kcal": 33,
+        "protein": 1,
+        "carbs": 8,
+        "fat": 0,
+        "group": "Verduras",
+        "qty": 0.87
+      }
+    ]
+  },
+  {
+    "key": "cena",
+    "name": "Cena (Dieta 1)",
+    "items": [
+      {
+        "name": "Avena (1/2 taza)",
+        "kcal": 68,
+        "protein": 3,
+        "carbs": 11,
+        "fat": 1,
+        "group": "Cereales y tuberculos",
+        "qty": 0.43
+      },
+      {
+        "name": "Leche de almendra (1/2 taza)",
+        "kcal": 17,
+        "protein": 1,
+        "carbs": 1,
+        "fat": 1,
+        "group": "Leche",
+        "qty": 0.43
+      },
+      {
+        "name": "Almendra (10 piezas)",
+        "kcal": 75,
+        "protein": 3,
+        "carbs": 3,
+        "fat": 7,
+        "group": "Aceites y grasas",
+        "qty": 0.87
+      },
+      {
+        "name": "Lechuga (3 tazas)",
+        "kcal": 31,
+        "protein": 3,
+        "carbs": 6,
+        "fat": 0,
+        "group": "Verduras",
+        "qty": 2.6
+      },
+      {
+        "name": "Jitomate (1 rebanado)",
+        "kcal": 16,
+        "protein": 1,
+        "carbs": 3,
+        "fat": 0,
+        "group": "Verduras",
+        "qty": 0.87
+      },
+      {
+        "name": "Huevo duro (2)",
+        "kcal": 134,
+        "protein": 11,
+        "carbs": 1,
+        "fat": 10,
+        "group": "Origen animal",
+        "qty": 1.73
+      },
+      {
+        "name": "Tostada horneada (2)",
+        "kcal": 134,
+        "protein": 3,
+        "carbs": 27,
+        "fat": 1,
+        "group": "Cereales y tuberculos",
+        "qty": 1.73
+      }
+    ]
+  }
+];
+
 
 function loadData() {
   try {
@@ -85,6 +354,20 @@ function loadData() {
     merged.meals.forEach(m => { if (!m.id) m.id = makeId(); });
     merged.workouts.forEach(w => { if (!w.id) w.id = makeId(); });
     merged.weights.forEach(w => { if (!w.id) w.id = makeId(); });
+    merged.mealPresets.forEach(p => { if (!p.id) p.id = makeId(); });
+    /* Migracion unica: precarga tus 5 comidas de la Dieta 1 (1700 kcal) como
+       "Comidas" guardadas, listas para agregar con un toque. Solo se hace una
+       vez; si despues borras alguna, no vuelve a aparecer sola. */
+    if (!merged.profile.dietPresetsSeeded) {
+      merged.mealPresets = DIET_PRESETS_SEED.map(p => ({
+        id: makeId(),
+        name: p.name,
+        source: 'diet',
+        dietKey: p.key,
+        items: p.items.map(i => ({ ...i }))
+      })).concat(merged.mealPresets);
+      merged.profile.dietPresetsSeeded = true;
+    }
     return merged;
   } catch (e) {
     return defaultData();
@@ -105,6 +388,7 @@ function afterDataChange(dateStr) {
   renderRecentMeals();
   renderRecentWorkouts();
   renderFrequentFoods();
+  renderMealPresets();
   renderGroups();
   const historyScreen = document.getElementById('screen-history');
   if (historyScreen && historyScreen.classList.contains('active')) renderHistory();
@@ -148,6 +432,7 @@ function refreshDateNav() {
   renderRecentMeals();
   renderRecentWorkouts();
   renderFrequentFoods();
+  renderMealPresets();
   renderGroups();
 }
 
@@ -380,12 +665,85 @@ function renderDashboard() {
   document.getElementById('week-kcal-total').textContent = `Semana: ${Math.round(weekKcal)} kcal`;
   document.getElementById('week-objective').textContent = `Objetivo -${Math.round(plan.deficitPerDay * 7)} kcal/sem`;
 
+  renderMacroDonut(totals);
+  renderCalorieWeekBars(plan);
+  renderWorkoutWeekBars();
   renderProgressChart(plan);
   renderMacroTrend(plan);
   renderBodyFat(plan);
   renderReminders(today);
+  renderDietChecklist(today);
   maybeShowBackupBanner();
   checkDueReminders();
+}
+
+/* ---------- Dona de macros de hoy (grasa / carbohidratos / proteina) ---------- */
+function renderMacroDonut(totals) {
+  const svg = document.getElementById('macro-donut-svg');
+  const legend = document.getElementById('macro-donut-legend');
+  if (!svg) return;
+  const proteinKcal = Math.max(0, (totals.protein || 0) * 4);
+  const carbsKcal = Math.max(0, (totals.carbs || 0) * 4);
+  const fatKcal = Math.max(0, (totals.fat || 0) * 9);
+  const sum = proteinKcal + carbsKcal + fatKcal;
+  const segs = [
+    { label: 'Proteina', kcal: proteinKcal, color: '#4F8A2E' },
+    { label: 'Carbohidratos', kcal: carbsKcal, color: '#A06A0E' },
+    { label: 'Grasa', kcal: fatKcal, color: '#1D6FB0' }
+  ];
+  const r = 26, cx = 31, cy = 31, strokeW = 9;
+  const circumference = 2 * Math.PI * r;
+  let offsetAcc = 0;
+  svg.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--border)" stroke-width="${strokeW}"/>`;
+  if (sum > 0) {
+    segs.forEach(s => {
+      const frac = s.kcal / sum;
+      if (frac <= 0) return;
+      const len = circumference * frac;
+      const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      circle.setAttribute('cx', cx); circle.setAttribute('cy', cy); circle.setAttribute('r', r);
+      circle.setAttribute('fill', 'none'); circle.setAttribute('stroke', s.color);
+      circle.setAttribute('stroke-width', strokeW);
+      circle.setAttribute('stroke-dasharray', `${len.toFixed(1)} ${(circumference - len).toFixed(1)}`);
+      circle.setAttribute('stroke-dashoffset', (-offsetAcc).toFixed(1));
+      circle.setAttribute('transform', `rotate(-90 ${cx} ${cy})`);
+      svg.appendChild(circle);
+      offsetAcc += len;
+    });
+  }
+  if (legend) {
+    legend.innerHTML = segs.map(s => {
+      const pct = sum > 0 ? Math.round((s.kcal / sum) * 100) : 0;
+      return `<div class="macro-donut-item"><span class="macro-donut-name"><span class="macro-donut-dot" style="background:${s.color}"></span>${s.label}</span><span class="macro-donut-pct">${pct}%</span></div>`;
+    }).join('');
+  }
+}
+
+/* ---------- Barras semanales (Calorias y Entrenamiento), L-M-X-J-V-S-D ---------- */
+function renderCalorieWeekBars(plan) {
+  const days = weekDates();
+  const bars = days.map((d, i) => {
+    const t = dayTotals(d);
+    return { label: DAY_LETTERS[i], ratio: t.kcal > 0 ? t.kcal / plan.dailyGoal : null };
+  });
+  renderBarsInto('calorie-week-bars', bars);
+}
+
+function renderWorkoutWeekBars() {
+  const el = document.getElementById('workout-week-bars');
+  if (!el) return;
+  const days = weekDates();
+  const REF = 500; // kcal de referencia para escalar la altura de la barra
+  el.innerHTML = '';
+  days.forEach((d, i) => {
+    const kcal = workoutsForDate(d).reduce((a, w) => a + (w.kcal || 0), 0);
+    const height = kcal > 0 ? Math.max(4, Math.min(56, (kcal / REF) * 56)) : 4;
+    const cls = kcal > 0 ? 'bar-ok' : 'bar-empty';
+    const col = document.createElement('div');
+    col.className = 'bar-col';
+    col.innerHTML = `<div class="bar ${cls}" style="height:${height}px;"></div><span class="bar-label">${DAY_LETTERS[i]}</span>`;
+    el.appendChild(col);
+  });
 }
 
 /* ---------- Grasa corporal (meta de tu ultima consulta) ---------- */
@@ -473,7 +831,8 @@ function checkDueReminders() {
 const DOT_COLORS = ['dots-green', 'dots-coral', 'dots-amber', 'dots-purple', 'dots-teal', 'dots-blue', 'dots-gray', 'dots-pink'];
 
 function renderMacroPortions(plan, today) {
-  const listEl = document.getElementById('macro-list');
+  const listEl = document.getElementById('macro-list-groups');
+  if (!listEl) return;
   listEl.innerHTML = '';
   SMAE_GROUPS.forEach((g, i) => {
     const goal = goalForGroup(plan, g.key);
@@ -785,6 +1144,9 @@ document.addEventListener('click', e => {
 function deleteMeal(id) {
   const m = state.meals.find(x => x.id === id);
   state.meals = state.meals.filter(x => x.id !== id);
+  /* Si este registro vino de marcar un alimento de tu dieta en el dashboard,
+     tambien se desmarca para que el checklist quede consistente. */
+  state.reminderChecks = state.reminderChecks.filter(r => r.mealId !== id);
   afterDataChange(m ? m.date : null);
   toast('Comida eliminada.');
 }
@@ -1037,27 +1399,29 @@ function searchLocalFoods(query) {
   return FOOD_DB.filter(f => normalizeText(f[0]).includes(q)).slice(0, 15);
 }
 
-/* ---------- Comidas frecuentes: agregar de nuevo en un toque ---------- */
-function frequentFoods(limit = 6) {
+/* ---------- Mis alimentos: todo lo que ya usaste antes, agregar de nuevo en un toque ---------- */
+/* Excluye los registros marcados como "oneOff" (cuando desmarcaste la casilla
+   de guardar al agregarlo manual), y ordena por el uso mas reciente primero. */
+function frequentFoods(limit = Infinity) {
   const map = new Map();
   state.meals.forEach(m => {
-    if (!map.has(m.name)) {
-      map.set(m.name, { name: m.name, kcal: m.kcal, protein: m.protein, carbs: m.carbs, fat: m.fat, group: m.group || null, qty: m.qty || null, count: 0 });
-    }
-    const entry = map.get(m.name);
+    if (m.oneOff) return;
+    const entry = map.get(m.name) || { name: m.name, kcal: m.kcal, protein: m.protein, carbs: m.carbs, fat: m.fat, group: m.group || null, qty: m.qty || null, count: 0, lastDate: m.date };
     entry.count++;
     entry.kcal = m.kcal; entry.protein = m.protein; entry.carbs = m.carbs; entry.fat = m.fat;
     entry.group = m.group || entry.group; entry.qty = m.qty || entry.qty;
+    if (m.date >= entry.lastDate) entry.lastDate = m.date;
+    map.set(m.name, entry);
   });
-  return [...map.values()].sort((a, b) => b.count - a.count).slice(0, limit);
+  return [...map.values()].sort((a, b) => b.lastDate.localeCompare(a.lastDate)).slice(0, limit);
 }
 
 function renderFrequentFoods() {
-  const el = document.getElementById('frequent-foods');
+  const el = document.getElementById('my-foods-list');
   if (!el) return;
   const freq = frequentFoods();
   if (freq.length === 0) {
-    el.innerHTML = '<p class="muted-text" style="font-size:11px;padding:2px 4px 4px;">Cuando repitas comidas, apareceran aqui para agregarlas en un toque.</p>';
+    el.innerHTML = '<p class="muted-text" style="font-size:11px;padding:2px 4px 4px;">Cuando registres alimentos, apareceran aqui para agregarlos de nuevo en un toque.</p>';
     return;
   }
   el.innerHTML = '';
@@ -1084,6 +1448,203 @@ function repeatFood(f) {
   }
   afterDataChange(selectedDate);
   toast(`Agregado de nuevo: ${f.name} (${f.kcal} kcal)`);
+}
+
+/* ---------- Comidas guardadas (presets): precargadas de tu dieta + las que tu crees ---------- */
+function presetTotals(items) {
+  return items.reduce((a, i) => ({ kcal: a.kcal + i.kcal, protein: a.protein + i.protein, carbs: a.carbs + i.carbs, fat: a.fat + i.fat }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+}
+
+function dietItemKey(dietKey, idx) { return `diet_${dietKey}_${idx}`; }
+
+function isDietItemLogged(date, key) {
+  return state.reminderChecks.some(r => r.date === date && r.key === key);
+}
+
+function logDietItem(date, key, item) {
+  const meal = { id: makeId(), date, name: item.name, kcal: item.kcal, protein: item.protein, carbs: item.carbs, fat: item.fat, group: item.group || null, qty: item.qty || null };
+  state.meals.push(meal);
+  if (item.group && item.qty) state.smaeLog.push({ date, group: item.group, count: item.qty });
+  state.reminderChecks.push({ date, key, mealId: meal.id });
+  return meal;
+}
+
+function unlogDietItem(date, key) {
+  const idx = state.reminderChecks.findIndex(r => r.date === date && r.key === key);
+  if (idx < 0) return;
+  const check = state.reminderChecks[idx];
+  state.reminderChecks.splice(idx, 1);
+  if (check.mealId) state.meals = state.meals.filter(m => m.id !== check.mealId);
+}
+
+function toggleDietItem(date, dietKey, idx, item) {
+  const key = dietItemKey(dietKey, idx);
+  if (isDietItemLogged(date, key)) unlogDietItem(date, key);
+  else logDietItem(date, key, item);
+  afterDataChange(date);
+}
+
+function renderMealPresets() {
+  const el = document.getElementById('meal-presets-list');
+  if (!el) return;
+  if (state.mealPresets.length === 0) {
+    el.innerHTML = '<p class="muted-text" style="font-size:11px;padding:2px 4px 4px;">Aun no tienes comidas guardadas.</p>';
+    return;
+  }
+  el.innerHTML = '';
+  state.mealPresets.forEach(p => {
+    const t = presetTotals(p.items);
+    const row = document.createElement('div');
+    row.className = 'preset-row';
+    row.innerHTML = `
+      <div class="preset-info">
+        <p class="preset-name">${p.name}</p>
+        <p class="preset-sub">${Math.round(t.kcal)} kcal · P${Math.round(t.protein)} C${Math.round(t.carbs)} G${Math.round(t.fat)} · ${p.items.length} alimento${p.items.length === 1 ? '' : 's'}</p>
+      </div>
+      <button class="preset-del-btn" data-delete-preset="${p.id}" aria-label="Eliminar comida">${iconSvg('xmark', 14)}</button>
+      <button class="preset-add-btn" data-log-preset="${p.id}" aria-label="Agregar ${p.name}">+</button>
+    `;
+    el.appendChild(row);
+  });
+}
+
+function logPreset(id) {
+  const p = state.mealPresets.find(x => x.id === id);
+  if (!p) return;
+  const date = selectedDate;
+  if (p.source === 'diet' && p.dietKey) {
+    let added = 0, addedKcal = 0;
+    p.items.forEach((item, idx) => {
+      const key = dietItemKey(p.dietKey, idx);
+      if (!isDietItemLogged(date, key)) {
+        logDietItem(date, key, item);
+        added++; addedKcal += item.kcal;
+      }
+    });
+    afterDataChange(date);
+    toast(added > 0 ? `${p.name}: agregado (${addedKcal} kcal).` : `${p.name} ya estaba registrada hoy.`);
+  } else {
+    let totalKcal = 0;
+    p.items.forEach(item => {
+      const meal = { id: makeId(), date, name: item.name, kcal: item.kcal, protein: item.protein, carbs: item.carbs, fat: item.fat, group: item.group || null, qty: item.qty || null };
+      state.meals.push(meal);
+      if (item.group && item.qty) state.smaeLog.push({ date, group: item.group, count: item.qty });
+      totalKcal += item.kcal;
+    });
+    afterDataChange(date);
+    toast(`${p.name}: agregado (${totalKcal} kcal).`);
+  }
+}
+
+function deletePreset(id) {
+  state.mealPresets = state.mealPresets.filter(p => p.id !== id);
+  saveData();
+  renderMealPresets();
+  toast('Comida eliminada de tus guardadas.');
+}
+
+/* ---------- Checklist de tu dieta en el dashboard (Recordatorios de hoy) ---------- */
+function renderDietChecklist(date) {
+  const el = document.getElementById('diet-checklist');
+  if (!el) return;
+  const dietPresets = state.mealPresets.filter(p => p.source === 'diet' && p.dietKey);
+  if (dietPresets.length === 0) {
+    el.innerHTML = '';
+    return;
+  }
+  el.innerHTML = '';
+  dietPresets.forEach(p => {
+    const header = document.createElement('p');
+    header.className = 'diet-group-label';
+    header.textContent = p.name;
+    el.appendChild(header);
+    p.items.forEach((item, idx) => {
+      const key = dietItemKey(p.dietKey, idx);
+      const done = isDietItemLogged(date, key);
+      const row = document.createElement('div');
+      row.className = 'diet-item-row' + (done ? ' done' : '');
+      row.innerHTML = `
+        <span class="reminder-check">${done ? iconSvg('check', 12) : ''}</span>
+        <span class="diet-item-label">${item.name}</span>
+        <span class="diet-item-kcal">${item.kcal} kcal</span>
+      `;
+      row.addEventListener('click', () => toggleDietItem(date, p.dietKey, idx, item));
+      el.appendChild(row);
+    });
+  });
+}
+
+/* ---------- Crear una comida nueva (preset) ---------- */
+let presetDraftItems = [];
+
+function openPresetModal() {
+  presetDraftItems = [];
+  document.getElementById('preset-name-input').value = '';
+  document.getElementById('preset-search-input').value = '';
+  document.getElementById('preset-search-results').innerHTML = '';
+  renderPresetDraftItems();
+  document.getElementById('preset-modal').classList.add('open');
+}
+
+function closePresetModal() {
+  document.getElementById('preset-modal').classList.remove('open');
+}
+
+function renderPresetDraftItems() {
+  const list = document.getElementById('preset-items-list');
+  const totalsEl = document.getElementById('preset-totals');
+  if (presetDraftItems.length === 0) {
+    list.innerHTML = '<p class="muted-text" style="font-size:11px;">Busca abajo y agrega los alimentos de esta comida.</p>';
+  } else {
+    list.innerHTML = '';
+    presetDraftItems.forEach((item, idx) => {
+      const row = document.createElement('div');
+      row.className = 'draft-item-row';
+      row.innerHTML = `<span>${item.name}</span><span style="display:flex;align-items:center;gap:8px;"><span class="muted-text">${item.kcal} kcal</span><button class="row-delete-btn" data-remove-draft="${idx}">${iconSvg('xmark', 12)}</button></span>`;
+      list.appendChild(row);
+    });
+  }
+  const t = presetTotals(presetDraftItems);
+  totalsEl.textContent = presetDraftItems.length ? `Total: ${Math.round(t.kcal)} kcal · P${Math.round(t.protein)} C${Math.round(t.carbs)} G${Math.round(t.fat)}` : '';
+}
+
+function searchPresetFood(query) {
+  const resultsEl = document.getElementById('preset-search-results');
+  resultsEl.innerHTML = '';
+  const local = searchLocalFoods(query);
+  local.forEach(f => {
+    const [name, group, kcal100, protein100, carbs100, fat100, defGrams] = f;
+    const product = { product_name: name, nutriments: { 'energy-kcal_100g': kcal100, 'proteins_100g': protein100, 'carbohydrates_100g': carbs100, 'fat_100g': fat100 } };
+    const kcalPortion = Math.round(kcal100 * defGrams / 100);
+    const row = document.createElement('div');
+    row.className = 'food-row';
+    row.innerHTML = `
+      <div class="food-info">
+        <p class="food-name">${name}</p>
+        <p class="group-example">1 porcion ≈ ${defGrams}g · ${kcalPortion} kcal</p>
+      </div>
+      <button class="add-food-btn">Agregar</button>
+    `;
+    row.querySelector('.add-food-btn').addEventListener('click', () => {
+      qtyModalMode = 'preset';
+      openFoodQtyModal(product, defGrams, group);
+    });
+    resultsEl.appendChild(row);
+  });
+  if (local.length === 0) {
+    resultsEl.innerHTML = '<p class="muted-text" style="padding:8px 4px;">Sin resultados en tu base local.</p>';
+  }
+}
+
+function savePreset() {
+  const name = document.getElementById('preset-name-input').value.trim();
+  if (!name) { toast('Ponle un nombre a la comida.'); return; }
+  if (presetDraftItems.length === 0) { toast('Agrega al menos un alimento.'); return; }
+  state.mealPresets.push({ id: makeId(), name, source: 'custom', items: presetDraftItems.map(i => ({ ...i })) });
+  saveData();
+  closePresetModal();
+  renderMealPresets();
+  toast(`"${name}" guardada en Comidas.`);
 }
 
 /* ---------- Agregar comida ---------- */
@@ -1160,6 +1721,7 @@ async function searchFood(query) {
 let pendingProduct = null;
 let pendingDefGrams = null;
 let pendingGroup = null;
+let qtyModalMode = 'log'; // 'log' agrega directo al diario; 'preset' agrega al borrador de una comida nueva
 
 function openFoodQtyModal(product, defGrams, group) {
   pendingProduct = product;
@@ -1191,6 +1753,7 @@ function closeQtyModal() {
   pendingProduct = null;
   pendingDefGrams = null;
   pendingGroup = null;
+  qtyModalMode = 'log';
 }
 
 function confirmQtyModal() {
@@ -1203,9 +1766,7 @@ function confirmQtyModal() {
   const grams = pendingDefGrams ? qty * pendingDefGrams : qty;
   const n = pendingProduct.nutriments;
   const factor = grams / 100;
-  const meal = {
-    id: makeId(),
-    date: selectedDate,
+  const item = {
     name: pendingProduct.product_name,
     kcal: Math.round((n['energy-kcal_100g'] || 0) * factor),
     protein: Math.round((n['proteins_100g'] || 0) * factor),
@@ -1214,6 +1775,16 @@ function confirmQtyModal() {
     group: pendingGroup || null,
     qty: pendingDefGrams ? qty : null
   };
+
+  if (qtyModalMode === 'preset') {
+    presetDraftItems.push(item);
+    closeQtyModal();
+    renderPresetDraftItems();
+    toast(`Agregado a la comida: ${item.name}`);
+    return;
+  }
+
+  const meal = { id: makeId(), date: selectedDate, ...item };
   state.meals.push(meal);
   if (pendingGroup && pendingDefGrams) {
     state.smaeLog.push({ date: selectedDate, group: pendingGroup, count: qty });
@@ -1261,17 +1832,22 @@ function addManualFood() {
   const protein = Number(document.getElementById('manual-protein').value) || 0;
   const carbs = Number(document.getElementById('manual-carbs').value) || 0;
   const fat = Number(document.getElementById('manual-fat').value) || 0;
+  const saveFood = document.getElementById('manual-save-food');
+  const oneOff = saveFood && !saveFood.checked;
   if (!name || !kcal) {
     toast('Escribe al menos el nombre y las calorias.');
     return;
   }
-  state.meals.push({ id: makeId(), date: selectedDate, name, kcal, protein, carbs, fat });
+  const meal = { id: makeId(), date: selectedDate, name, kcal, protein, carbs, fat };
+  if (oneOff) meal.oneOff = true;
+  state.meals.push(meal);
   document.getElementById('manual-name').value = '';
   document.getElementById('manual-kcal').value = '';
   document.getElementById('manual-protein').value = '';
   document.getElementById('manual-carbs').value = '';
   document.getElementById('manual-fat').value = '';
   afterDataChange(selectedDate);
+  toast(oneOff ? `Agregado: ${name} (solo por hoy).` : `Agregado: ${name} (guardado en Mis alimentos).`);
 }
 
 /* ---------- Registrar entrenamiento ---------- */
@@ -1491,6 +2067,36 @@ function init() {
     else document.getElementById('food-results').innerHTML = '';
   });
   document.getElementById('manual-add-btn').addEventListener('click', addManualFood);
+
+  /* Pestañas de "Agregar comida": Todo / Mis alimentos / Comidas */
+  document.querySelectorAll('.add-tab').forEach(tabBtn => {
+    tabBtn.addEventListener('click', () => {
+      document.querySelectorAll('.add-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.add-tab-panel').forEach(p => p.classList.remove('active'));
+      tabBtn.classList.add('active');
+      document.getElementById('addtab-' + tabBtn.dataset.addtab).classList.add('active');
+      if (tabBtn.dataset.addtab === 'mis') renderFrequentFoods();
+      if (tabBtn.dataset.addtab === 'comidas') renderMealPresets();
+    });
+  });
+
+  document.getElementById('create-preset-btn').addEventListener('click', openPresetModal);
+  document.getElementById('preset-cancel').addEventListener('click', closePresetModal);
+  document.getElementById('preset-save').addEventListener('click', savePreset);
+  document.getElementById('preset-search-input').addEventListener('input', e => {
+    const q = e.target.value.trim();
+    if (q.length >= 2) searchPresetFood(q);
+    else document.getElementById('preset-search-results').innerHTML = '';
+  });
+
+  document.addEventListener('click', e => {
+    const logBtn = e.target.closest('[data-log-preset]');
+    if (logBtn) { logPreset(logBtn.dataset.logPreset); return; }
+    const delPreset = e.target.closest('[data-delete-preset]');
+    if (delPreset) { e.stopPropagation(); deletePreset(delPreset.dataset.deletePreset); return; }
+    const delDraft = e.target.closest('[data-remove-draft]');
+    if (delDraft) { presetDraftItems.splice(Number(delDraft.dataset.removeDraft), 1); renderPresetDraftItems(); return; }
+  });
 
   document.querySelectorAll('.muscle-chip').forEach(chip => {
     chip.addEventListener('click', () => toggleMuscle(chip));
