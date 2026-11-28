@@ -206,6 +206,13 @@ html, body {
   font-size: 13px;
 }
 .food-name { font-weight: 500; }
+/* Fila "Mis alimentos" con boton de fijar: mismo esquema que .preset-row
+   (info a la izquierda ocupando el espacio, botones agrupados y pegados
+   a la derecha) en vez del space-between que separaba el pin del "+". */
+.food-row.pinnable-row {
+  justify-content: flex-start; gap: 10px;
+}
+.food-row.pinnable-row .food-info { flex: 1; min-width: 0; }
 .add-food-btn {
   padding: 6px 12px; border-radius: 20px; border: 0.5px solid var(--border);
   background: var(--surface); color: var(--accent); font-size: 12px; cursor: pointer;

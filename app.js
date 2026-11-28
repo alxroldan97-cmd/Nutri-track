@@ -934,17 +934,20 @@ function niceAxisStep(rough) {
 function renderMacroTrend(plan) {
   const el = document.getElementById('macro-trend-protein');
   if (!el) return;
+  const dayLabels = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
   const days = [];
+  const weekdays = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
     days.push(todayStr(d));
+    weekdays.push(dayLabels[d.getDay()]);
   }
   const protein = days.map(d => dayTotals(d).protein);
   const carbs = days.map(d => dayTotals(d).carbs);
   const fat = days.map(d => dayTotals(d).fat);
 
-  const W = 300, H = 90, leftPad = 26, rightPad = 4, topPad = 6, bottomPad = 6;
+  const W = 300, H = 98, leftPad = 26, rightPad = 4, topPad = 6, bottomPad = 16;
   const plotW = W - leftPad - rightPad;
   const plotH = H - topPad - bottomPad;
 
@@ -973,6 +976,14 @@ function renderMacroTrend(plan) {
       html += `<text x="${leftPad - 4}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="var(--text-muted)">${Math.round(val)}g</text>`;
     }
     gridEl.innerHTML = html;
+  }
+
+  const xLabelsEl = document.getElementById('macro-trend-xlabels');
+  if (xLabelsEl) {
+    const y = H - 3;
+    xLabelsEl.innerHTML = weekdays.map((w, i) =>
+      `<text x="${xFor(i).toFixed(1)}" y="${y}" text-anchor="middle" font-size="8" fill="var(--text-muted)">${w}</text>`
+    ).join('');
   }
 }
 
@@ -1499,7 +1510,7 @@ function renderFrequentFoods() {
   list.forEach((f, idx) => {
     const pinned = isFoodPinned(f.name);
     const row = document.createElement('div');
-    row.className = 'food-row';
+    row.className = 'food-row pinnable-row';
     row.innerHTML = `
       <div class="food-info">
         <p class="food-name">${f.name}</p>
