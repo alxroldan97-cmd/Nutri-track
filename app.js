@@ -9,7 +9,8 @@ const ICONS = {
   droplet: '<path d="M12 2s7 8.5 7 13a7 7 0 0 1-14 0c0-4.5 7-13 7-13z"/>',
   candy: '<rect x="9" y="9" width="6" height="6" transform="rotate(45 12 12)"/>',
   check: '<path d="M20 6L9 17l-5-5"/>',
-  xmark: '<path d="M18 6L6 18"/><path d="M6 6l12 12"/>'
+  xmark: '<path d="M18 6L6 18"/><path d="M6 6l12 12"/>',
+  pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>'
 };
 
 function iconSvg(name, size) {
@@ -61,7 +62,8 @@ function defaultData() {
     smaeLog: [],
     reminderChecks: [],
     notifiedLog: [],
-    mealPresets: []
+    mealPresets: [],
+    pinnedFoods: []
   };
 }
 
@@ -355,6 +357,7 @@ function loadData() {
     merged.workouts.forEach(w => { if (!w.id) w.id = makeId(); });
     merged.weights.forEach(w => { if (!w.id) w.id = makeId(); });
     merged.mealPresets.forEach(p => { if (!p.id) p.id = makeId(); });
+    merged.pinnedFoods = merged.pinnedFoods || [];
     /* Migracion unica: precarga tus 5 comidas de la Dieta 1 (1700 kcal) como
        "Comidas" guardadas, listas para agregar con un toque. Solo se hace una
        vez; si despues borras alguna, no vuelve a aparecer sola. */
@@ -364,10 +367,17 @@ function loadData() {
         name: p.name,
         source: 'diet',
         dietKey: p.key,
+        pinned: true,
         items: p.items.map(i => ({ ...i }))
       })).concat(merged.mealPresets);
       merged.profile.dietPresetsSeeded = true;
     }
+    /* Migracion: "pinned" controla si una comida guardada se muestra en el
+       panel configurable de "Tu dieta de hoy" del dashboard. Las 5 comidas
+       de la Dieta 1 ya se mostraban ahi, asi que quedan ancladas por
+       default; el resto de tus comidas guardadas no, hasta que las anclas
+       tu mismo con el boton de pin. */
+    merged.mealPresets.forEach(p => { if (typeof p.pinned !== 'boolean') p.pinned = (p.source === 'diet'); });
     return merged;
   } catch (e) {
     return defaultData();
@@ -668,6 +678,7 @@ function renderDashboard() {
   renderMacroDonut(totals);
   renderCalorieWeekBars(plan);
   renderWorkoutWeekBars();
+  renderMacroTrend(plan);
   renderReminders(today);
   renderDietChecklist(today);
   maybeShowBackupBanner();
@@ -902,7 +913,23 @@ function renderProgressChart(plan) {
   summary.textContent = `Has ${direction} ${doneSoFar.toFixed(1)} kg de ${totalToLose.toFixed(1)} kg (${pctDone}% de tu meta)`;
 }
 
-/* ---------- Grafica de macros en el tiempo (ultimos 7 dias vs tu meta) ---------- */
+/* ---------- Grafica de macros en el tiempo (ultimos 7 dias, en gramos reales) ---------- */
+/* Antes se normalizaba cada macro como % de su propia meta, lo que hacia
+   imposible comparar la variacion real entre proteina/carbos/grasa (cada
+   una tiene una meta distinta). Ahora las 3 se grafican en una sola escala
+   de gramos, con su eje vertical marcado, para ver su variacion real. */
+function niceAxisStep(rough) {
+  if (rough <= 0) return 10;
+  const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+  const norm = rough / mag;
+  let niceNorm;
+  if (norm < 1.5) niceNorm = 1;
+  else if (norm < 3) niceNorm = 2;
+  else if (norm < 7) niceNorm = 5;
+  else niceNorm = 10;
+  return niceNorm * mag;
+}
+
 function renderMacroTrend(plan) {
   const el = document.getElementById('macro-trend-protein');
   if (!el) return;
@@ -912,18 +939,47 @@ function renderMacroTrend(plan) {
     d.setDate(d.getDate() - i);
     days.push(todayStr(d));
   }
-  const W = 300, H = 70, CAP = 1.3;
-  function pointsFor(getter, goal) {
-    return days.map((d, i) => {
-      const ratio = goal > 0 ? getter(dayTotals(d)) / goal : 0;
-      const x = (i / (days.length - 1)) * W;
-      const y = H - (Math.min(CAP, ratio) / CAP) * H;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(' ');
+  const protein = days.map(d => dayTotals(d).protein);
+  const carbs = days.map(d => dayTotals(d).carbs);
+  const fat = days.map(d => dayTotals(d).fat);
+
+  const W = 300, H = 90, leftPad = 26, rightPad = 4, topPad = 6, bottomPad = 6;
+  const plotW = W - leftPad - rightPad;
+  const plotH = H - topPad - bottomPad;
+
+  const rawMax = Math.max(1, ...protein, ...carbs, ...fat);
+  const LINES = 4;
+  const step = niceAxisStep(rawMax / LINES);
+  const topValue = Math.ceil(rawMax / step) * step || step;
+
+  const yFor = v => topPad + plotH - (Math.min(v, topValue) / topValue) * plotH;
+  const xFor = i => leftPad + (days.length > 1 ? (i / (days.length - 1)) * plotW : plotW / 2);
+
+  function pointsFor(vals) {
+    return vals.map((v, i) => `${xFor(i).toFixed(1)},${yFor(v).toFixed(1)}`).join(' ');
   }
-  document.getElementById('macro-trend-protein').setAttribute('points', pointsFor(t => t.protein, plan.proteinG));
-  document.getElementById('macro-trend-carbs').setAttribute('points', pointsFor(t => t.carbs, plan.carbsG));
-  document.getElementById('macro-trend-fat').setAttribute('points', pointsFor(t => t.fat, plan.fatG));
+  document.getElementById('macro-trend-protein').setAttribute('points', pointsFor(protein));
+  document.getElementById('macro-trend-carbs').setAttribute('points', pointsFor(carbs));
+  document.getElementById('macro-trend-fat').setAttribute('points', pointsFor(fat));
+
+  const gridEl = document.getElementById('macro-trend-gridlines');
+  if (gridEl) {
+    let html = '';
+    for (let i = 0; i <= LINES; i++) {
+      const val = (topValue / LINES) * i;
+      const y = yFor(val);
+      html += `<line x1="${leftPad}" y1="${y.toFixed(1)}" x2="${(W - rightPad).toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-width="1" stroke-dasharray="${i === 0 ? '0' : '3 3'}"/>`;
+      html += `<text x="${leftPad - 4}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="var(--text-muted)">${Math.round(val)}g</text>`;
+    }
+    gridEl.innerHTML = html;
+  }
+}
+
+function openMacroTrendModal() {
+  document.getElementById('macro-trend-modal').classList.add('open');
+}
+function closeMacroTrendModal() {
+  document.getElementById('macro-trend-modal').classList.remove('open');
 }
 
 /* ---------- Toggle de macros (mostrar gramos al tocar) ---------- */
@@ -1028,7 +1084,6 @@ function renderHistory() {
   renderMonthlyBars(plan);
   renderYearlyBars(plan);
   renderProgressChart(plan);
-  renderMacroTrend(plan);
   renderBodyFat(plan);
 }
 
@@ -1416,16 +1471,32 @@ function frequentFoods(limit = Infinity) {
   return [...map.values()].sort((a, b) => b.lastDate.localeCompare(a.lastDate)).slice(0, limit);
 }
 
+let myFoodsFilterQuery = '';
+let myFoodsRendered = [];
+
+function isFoodPinned(name) {
+  return state.pinnedFoods.some(f => f.name === name);
+}
+
 function renderFrequentFoods() {
   const el = document.getElementById('my-foods-list');
   if (!el) return;
   const freq = frequentFoods();
   if (freq.length === 0) {
     el.innerHTML = '<p class="muted-text" style="font-size:11px;padding:2px 4px 4px;">Cuando registres alimentos, apareceran aqui para agregarlos de nuevo en un toque.</p>';
+    myFoodsRendered = [];
+    return;
+  }
+  const q = myFoodsFilterQuery.trim().toLowerCase();
+  const list = q ? freq.filter(f => f.name.toLowerCase().includes(q)) : freq;
+  myFoodsRendered = list;
+  if (list.length === 0) {
+    el.innerHTML = '<p class="muted-text" style="font-size:11px;padding:2px 4px 4px;">Sin resultados.</p>';
     return;
   }
   el.innerHTML = '';
-  freq.forEach(f => {
+  list.forEach((f, idx) => {
+    const pinned = isFoodPinned(f.name);
     const row = document.createElement('div');
     row.className = 'food-row';
     row.innerHTML = `
@@ -1433,6 +1504,7 @@ function renderFrequentFoods() {
         <p class="food-name">${f.name}</p>
         <p class="group-example">${f.kcal} kcal · usado ${f.count}x</p>
       </div>
+      <button class="pin-btn${pinned ? ' pinned' : ''}" data-toggle-pin-food="${idx}" aria-label="Anclar al dashboard">${iconSvg('pin', 15)}</button>
       <button class="add-food-btn repeat-food-btn">+</button>
     `;
     row.querySelector('.repeat-food-btn').addEventListener('click', () => repeatFood(f));
@@ -1455,7 +1527,17 @@ function presetTotals(items) {
   return items.reduce((a, i) => ({ kcal: a.kcal + i.kcal, protein: a.protein + i.protein, carbs: a.carbs + i.carbs, fat: a.fat + i.fat }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
 }
 
-function dietItemKey(dietKey, idx) { return `diet_${dietKey}_${idx}`; }
+function dietItemKey(groupKey, idx) { return `diet_${groupKey}_${idx}`; }
+
+/* Clave estable para agrupar los items de una comida en el checklist del
+   dashboard: usa dietKey para las 5 comidas originales de la Dieta 1 (para
+   no perder los checks que ya hiciste con ese formato de llave), y el id
+   de la comida para cualquier otra que tu ancles despues. */
+function groupKeyFor(preset) { return preset.dietKey || preset.id; }
+
+function pinnedMealGroups() {
+  return state.mealPresets.filter(p => p.pinned);
+}
 
 function isDietItemLogged(date, key) {
   return state.reminderChecks.some(r => r.date === date && r.key === key);
@@ -1477,12 +1559,64 @@ function unlogDietItem(date, key) {
   if (check.mealId) state.meals = state.meals.filter(m => m.id !== check.mealId);
 }
 
-function toggleDietItem(date, dietKey, idx, item) {
-  const key = dietItemKey(dietKey, idx);
+function toggleDietItem(date, groupKey, idx, item) {
+  const key = dietItemKey(groupKey, idx);
   if (isDietItemLogged(date, key)) unlogDietItem(date, key);
   else logDietItem(date, key, item);
   afterDataChange(date);
 }
+
+/* Marca o desmarca TODA una comida de un toque (en vez de alimento por
+   alimento): si falta algo por registrar, registra lo que falte; si ya
+   esta todo registrado, lo quita todo. */
+function toggleDietGroup(date, groupKey) {
+  const p = state.mealPresets.find(x => groupKeyFor(x) === groupKey);
+  if (!p) return;
+  const allDone = p.items.every((item, idx) => isDietItemLogged(date, dietItemKey(groupKey, idx)));
+  p.items.forEach((item, idx) => {
+    const key = dietItemKey(groupKey, idx);
+    const done = isDietItemLogged(date, key);
+    if (allDone && done) unlogDietItem(date, key);
+    else if (!allDone && !done) logDietItem(date, key, item);
+  });
+  afterDataChange(date);
+}
+
+function togglePinnedFoodLog(date, f) {
+  const key = `pf_${f.id}`;
+  if (isDietItemLogged(date, key)) unlogDietItem(date, key);
+  else logDietItem(date, key, f);
+  afterDataChange(date);
+}
+
+function togglePinPreset(id) {
+  const p = state.mealPresets.find(x => x.id === id);
+  if (!p) return;
+  p.pinned = !p.pinned;
+  saveData();
+  renderMealPresets();
+  renderDietChecklist(todayStr());
+  toast(p.pinned ? `"${p.name}" anclada a tu dashboard.` : `"${p.name}" ya no esta anclada.`);
+}
+
+function togglePinFood(f) {
+  const idx = state.pinnedFoods.findIndex(x => x.name === f.name);
+  if (idx >= 0) {
+    state.pinnedFoods.splice(idx, 1);
+    saveData();
+    renderFrequentFoods();
+    renderDietChecklist(todayStr());
+    toast(`"${f.name}" ya no esta anclado.`);
+  } else {
+    state.pinnedFoods.push({ id: makeId(), name: f.name, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, group: f.group || null, qty: f.qty || null });
+    saveData();
+    renderFrequentFoods();
+    renderDietChecklist(todayStr());
+    toast(`"${f.name}" anclado a tu dashboard.`);
+  }
+}
+
+let comidasFilterQuery = '';
 
 function renderMealPresets() {
   const el = document.getElementById('meal-presets-list');
@@ -1491,8 +1625,14 @@ function renderMealPresets() {
     el.innerHTML = '<p class="muted-text" style="font-size:11px;padding:2px 4px 4px;">Aun no tienes comidas guardadas.</p>';
     return;
   }
+  const q = comidasFilterQuery.trim().toLowerCase();
+  const list = q ? state.mealPresets.filter(p => p.name.toLowerCase().includes(q)) : state.mealPresets;
+  if (list.length === 0) {
+    el.innerHTML = '<p class="muted-text" style="font-size:11px;padding:2px 4px 4px;">Sin resultados.</p>';
+    return;
+  }
   el.innerHTML = '';
-  state.mealPresets.forEach(p => {
+  list.forEach(p => {
     const t = presetTotals(p.items);
     const row = document.createElement('div');
     row.className = 'preset-row';
@@ -1501,6 +1641,7 @@ function renderMealPresets() {
         <p class="preset-name">${p.name}</p>
         <p class="preset-sub">${Math.round(t.kcal)} kcal · P${Math.round(t.protein)} C${Math.round(t.carbs)} G${Math.round(t.fat)} · ${p.items.length} alimento${p.items.length === 1 ? '' : 's'}</p>
       </div>
+      <button class="pin-btn${p.pinned ? ' pinned' : ''}" data-toggle-pin-preset="${p.id}" aria-label="Anclar al dashboard">${iconSvg('pin', 15)}</button>
       <button class="preset-del-btn" data-delete-preset="${p.id}" aria-label="Eliminar comida">${iconSvg('xmark', 14)}</button>
       <button class="preset-add-btn" data-log-preset="${p.id}" aria-label="Agregar ${p.name}">+</button>
     `;
@@ -1512,10 +1653,11 @@ function logPreset(id) {
   const p = state.mealPresets.find(x => x.id === id);
   if (!p) return;
   const date = selectedDate;
-  if (p.source === 'diet' && p.dietKey) {
+  if (p.pinned) {
+    const groupKey = groupKeyFor(p);
     let added = 0, addedKcal = 0;
     p.items.forEach((item, idx) => {
-      const key = dietItemKey(p.dietKey, idx);
+      const key = dietItemKey(groupKey, idx);
       if (!isDietItemLogged(date, key)) {
         logDietItem(date, key, item);
         added++; addedKcal += item.kcal;
@@ -1540,27 +1682,43 @@ function deletePreset(id) {
   state.mealPresets = state.mealPresets.filter(p => p.id !== id);
   saveData();
   renderMealPresets();
+  renderDietChecklist(todayStr());
   toast('Comida eliminada de tus guardadas.');
 }
 
-/* ---------- Checklist de tu dieta en el dashboard (Recordatorios de hoy) ---------- */
+/* ---------- Checklist configurable de tu dieta en el dashboard ---------- */
+/* Se arma con lo que tu ancles: comidas completas (desde "Comidas") y/o
+   alimentos sueltos (desde "Mis alimentos"). Las 5 comidas de la Dieta 1
+   vienen ancladas desde el inicio; el resto lo decides tu con el pin. */
 function renderDietChecklist(date) {
   const el = document.getElementById('diet-checklist');
+  const totalsEl = document.getElementById('diet-checklist-total');
   if (!el) return;
-  const dietPresets = state.mealPresets.filter(p => p.source === 'diet' && p.dietKey);
-  if (dietPresets.length === 0) {
-    el.innerHTML = '';
+  const groups = pinnedMealGroups();
+  const pinnedFoods = state.pinnedFoods;
+  if (groups.length === 0 && pinnedFoods.length === 0) {
+    el.innerHTML = '<p class="muted-text" style="font-size:11px;padding:2px 4px 4px;">Ancla comidas o alimentos desde "Agregar comida" (boton de pin) para armar aqui tu dieta del dia.</p>';
+    if (totalsEl) totalsEl.textContent = '';
     return;
   }
   el.innerHTML = '';
-  dietPresets.forEach(p => {
-    const header = document.createElement('p');
-    header.className = 'diet-group-label';
-    header.textContent = p.name;
+  let totalKcal = 0, doneKcal = 0;
+  groups.forEach(p => {
+    const groupKey = groupKeyFor(p);
+    const t = presetTotals(p.items);
+    totalKcal += t.kcal;
+    const allDone = p.items.every((item, idx) => isDietItemLogged(date, dietItemKey(groupKey, idx)));
+    const header = document.createElement('div');
+    header.className = 'diet-group-header';
+    header.innerHTML = `
+      <p class="diet-group-label">${p.name}</p>
+      <button class="diet-group-check-all${allDone ? ' done' : ''}" data-toggle-group="${groupKey}">${allDone ? 'Hecho' : 'Marcar todo'}</button>
+    `;
     el.appendChild(header);
     p.items.forEach((item, idx) => {
-      const key = dietItemKey(p.dietKey, idx);
+      const key = dietItemKey(groupKey, idx);
       const done = isDietItemLogged(date, key);
+      if (done) doneKcal += item.kcal;
       const row = document.createElement('div');
       row.className = 'diet-item-row' + (done ? ' done' : '');
       row.innerHTML = `
@@ -1568,10 +1726,32 @@ function renderDietChecklist(date) {
         <span class="diet-item-label">${item.name}</span>
         <span class="diet-item-kcal">${item.kcal} kcal</span>
       `;
-      row.addEventListener('click', () => toggleDietItem(date, p.dietKey, idx, item));
+      row.addEventListener('click', () => toggleDietItem(date, groupKey, idx, item));
       el.appendChild(row);
     });
   });
+  if (pinnedFoods.length > 0) {
+    const header = document.createElement('p');
+    header.className = 'diet-group-label';
+    header.textContent = 'Alimentos anclados';
+    el.appendChild(header);
+    pinnedFoods.forEach(f => {
+      const key = `pf_${f.id}`;
+      const done = isDietItemLogged(date, key);
+      totalKcal += f.kcal;
+      if (done) doneKcal += f.kcal;
+      const row = document.createElement('div');
+      row.className = 'diet-item-row' + (done ? ' done' : '');
+      row.innerHTML = `
+        <span class="reminder-check">${done ? iconSvg('check', 12) : ''}</span>
+        <span class="diet-item-label">${f.name}</span>
+        <span class="diet-item-kcal">${f.kcal} kcal</span>
+      `;
+      row.addEventListener('click', () => togglePinnedFoodLog(date, f));
+      el.appendChild(row);
+    });
+  }
+  if (totalsEl) totalsEl.textContent = `${Math.round(doneKcal)} / ${Math.round(totalKcal)} kcal de tu dieta anclada`;
 }
 
 /* ---------- Crear una comida nueva (preset) ---------- */
@@ -2089,6 +2269,15 @@ function init() {
     else document.getElementById('preset-search-results').innerHTML = '';
   });
 
+  document.getElementById('my-foods-filter-input').addEventListener('input', e => {
+    myFoodsFilterQuery = e.target.value;
+    renderFrequentFoods();
+  });
+  document.getElementById('comidas-filter-input').addEventListener('input', e => {
+    comidasFilterQuery = e.target.value;
+    renderMealPresets();
+  });
+
   document.addEventListener('click', e => {
     const logBtn = e.target.closest('[data-log-preset]');
     if (logBtn) { logPreset(logBtn.dataset.logPreset); return; }
@@ -2096,6 +2285,17 @@ function init() {
     if (delPreset) { e.stopPropagation(); deletePreset(delPreset.dataset.deletePreset); return; }
     const delDraft = e.target.closest('[data-remove-draft]');
     if (delDraft) { presetDraftItems.splice(Number(delDraft.dataset.removeDraft), 1); renderPresetDraftItems(); return; }
+    const pinPreset = e.target.closest('[data-toggle-pin-preset]');
+    if (pinPreset) { e.stopPropagation(); togglePinPreset(pinPreset.dataset.togglePinPreset); return; }
+    const pinFood = e.target.closest('[data-toggle-pin-food]');
+    if (pinFood) {
+      e.stopPropagation();
+      const f = myFoodsRendered[Number(pinFood.dataset.togglePinFood)];
+      if (f) togglePinFood(f);
+      return;
+    }
+    const toggleGroup = e.target.closest('[data-toggle-group]');
+    if (toggleGroup) { e.stopPropagation(); toggleDietGroup(todayStr(), toggleGroup.dataset.toggleGroup); return; }
   });
 
   document.querySelectorAll('.muscle-chip').forEach(chip => {
@@ -2121,6 +2321,9 @@ function init() {
 
   document.getElementById('qty-modal-cancel').addEventListener('click', closeQtyModal);
   document.getElementById('qty-modal-confirm').addEventListener('click', confirmQtyModal);
+
+  document.getElementById('open-macro-trend-btn').addEventListener('click', openMacroTrendModal);
+  document.getElementById('macro-trend-close').addEventListener('click', closeMacroTrendModal);
 
   document.getElementById('day-detail-close').addEventListener('click', () => {
     document.getElementById('day-detail-modal').classList.remove('open');

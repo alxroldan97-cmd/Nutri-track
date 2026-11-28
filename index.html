@@ -95,6 +95,11 @@
         </div>
       </div>
 
+      <button id="open-macro-trend-btn" class="btn-secondary" style="width:100%;margin-top:10px;display:flex;align-items:center;justify-content:center;gap:6px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="3.5" height="9"/><rect x="10.25" y="5" width="3.5" height="14"/><rect x="16.5" y="2" width="3.5" height="17"/></svg>
+        Macros
+      </button>
+
       <div class="card">
         <p class="card-label" style="margin-bottom:6px;">Esta semana · Calorias</p>
         <div class="bars-row" id="calorie-week-bars"></div>
@@ -132,7 +137,10 @@
       <div class="card">
         <p class="card-label" style="margin-bottom:8px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2s7 8.5 7 13a7 7 0 0 1-14 0c0-4.5 7-13 7-13z"/></svg> Recordatorios de hoy</p>
         <div id="reminders-list"></div>
-        <p class="section-label" style="margin:14px 0 4px;">Tu dieta de hoy — marca lo que ya comiste</p>
+        <div class="header-row" style="margin:14px 0 4px;">
+          <p class="section-label" style="margin:0;">Tu dieta de hoy — marca lo que ya comiste</p>
+        </div>
+        <p class="muted-text" id="diet-checklist-total" style="font-size:11px;margin:0 0 6px;"></p>
         <div id="diet-checklist" style="max-height:260px;overflow-y:auto;"></div>
       </div>
     </div>
@@ -186,11 +194,19 @@
 
       <div class="add-tab-panel" id="addtab-mis">
         <p class="muted-text" style="font-size:11px;margin:0 0 8px;">Todo lo que ya has registrado antes, listo para agregar de nuevo con un toque.</p>
+        <div class="search-box" style="margin-bottom:8px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+          <input id="my-foods-filter-input" type="text" placeholder="Buscar en mis alimentos...">
+        </div>
         <div id="my-foods-list"></div>
       </div>
 
       <div class="add-tab-panel" id="addtab-comidas">
-        <p class="muted-text" style="font-size:11px;margin:0 0 8px;">Comidas completas guardadas. Un toque registra todos sus alimentos de una vez.</p>
+        <p class="muted-text" style="font-size:11px;margin:0 0 8px;">Comidas completas guardadas. Un toque registra todos sus alimentos de una vez. El pin ancla la comida a tu dashboard.</p>
+        <div class="search-box" style="margin-bottom:8px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+          <input id="comidas-filter-input" type="text" placeholder="Buscar en mis comidas...">
+        </div>
         <div id="meal-presets-list"></div>
         <button id="create-preset-btn" class="btn-secondary" style="width:100%;margin-top:12px;">+ Crear comida nueva</button>
       </div>
@@ -272,22 +288,6 @@
           <span class="muted-text" id="progress-goal-label" style="font-size:11px;">-</span>
         </div>
         <p class="muted-text" id="progress-summary" style="font-size:12px;margin-top:8px;">-</p>
-      </div>
-
-      <div class="card">
-        <p class="card-label" style="margin-bottom:8px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="3.5" height="9"/><rect x="10.25" y="5" width="3.5" height="14"/><rect x="16.5" y="2" width="3.5" height="17"/></svg> Macros (ultimos 7 dias)</p>
-        <svg width="100%" height="70" viewBox="0 0 300 70" preserveAspectRatio="none" id="macro-trend-svg">
-          <line x1="0" y1="16.2" x2="300" y2="16.2" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3 3"/>
-          <polyline id="macro-trend-protein" points="" fill="none" stroke="#4F8A2E" stroke-width="2"/>
-          <polyline id="macro-trend-carbs" points="" fill="none" stroke="#A06A0E" stroke-width="2"/>
-          <polyline id="macro-trend-fat" points="" fill="none" stroke="#1D6FB0" stroke-width="2"/>
-        </svg>
-        <div style="display:flex;gap:12px;margin-top:6px;">
-          <span class="muted-text" style="font-size:10px;"><span style="color:#4F8A2E;">●</span> Proteina</span>
-          <span class="muted-text" style="font-size:10px;"><span style="color:#A06A0E;">●</span> Carbohidratos</span>
-          <span class="muted-text" style="font-size:10px;"><span style="color:#1D6FB0;">●</span> Grasa</span>
-        </div>
-        <p class="muted-text" style="font-size:10px;margin-top:4px;">Linea punteada = 100% de tu meta diaria</p>
       </div>
 
       <div class="card">
@@ -424,6 +424,27 @@
         <button id="preset-cancel" class="btn-secondary" style="flex:1;">Cancelar</button>
         <button id="preset-save" class="btn-primary" style="flex:1;">Guardar comida</button>
       </div>
+    </div>
+  </div>
+
+  <div id="macro-trend-modal" class="modal-overlay">
+    <div class="modal-box" style="max-width:340px;">
+      <div class="header-row" style="margin-bottom:8px;">
+        <p class="title-md" style="margin:0;">Macros (ultimos 7 dias)</p>
+        <svg id="macro-trend-close" class="icon-btn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
+      </div>
+      <svg width="100%" height="90" viewBox="0 0 300 90" preserveAspectRatio="none" id="macro-trend-svg">
+        <g id="macro-trend-gridlines"></g>
+        <polyline id="macro-trend-protein" points="" fill="none" stroke="#4F8A2E" stroke-width="2"/>
+        <polyline id="macro-trend-carbs" points="" fill="none" stroke="#A06A0E" stroke-width="2"/>
+        <polyline id="macro-trend-fat" points="" fill="none" stroke="#1D6FB0" stroke-width="2"/>
+      </svg>
+      <div style="display:flex;gap:12px;margin-top:6px;">
+        <span class="muted-text" style="font-size:10px;"><span style="color:#4F8A2E;">●</span> Proteina</span>
+        <span class="muted-text" style="font-size:10px;"><span style="color:#A06A0E;">●</span> Carbohidratos</span>
+        <span class="muted-text" style="font-size:10px;"><span style="color:#1D6FB0;">●</span> Grasa</span>
+      </div>
+      <p class="muted-text" style="font-size:10px;margin-top:4px;">Eje vertical en gramos</p>
     </div>
   </div>
 
