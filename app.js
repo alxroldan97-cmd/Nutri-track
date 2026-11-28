@@ -668,9 +668,6 @@ function renderDashboard() {
   renderMacroDonut(totals);
   renderCalorieWeekBars(plan);
   renderWorkoutWeekBars();
-  renderProgressChart(plan);
-  renderMacroTrend(plan);
-  renderBodyFat(plan);
   renderReminders(today);
   renderDietChecklist(today);
   maybeShowBackupBanner();
@@ -1030,6 +1027,9 @@ function renderHistory() {
   }
   renderMonthlyBars(plan);
   renderYearlyBars(plan);
+  renderProgressChart(plan);
+  renderMacroTrend(plan);
+  renderBodyFat(plan);
 }
 
 function barsForRange(startDate, endDate, plan) {

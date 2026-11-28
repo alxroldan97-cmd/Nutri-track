@@ -130,44 +130,6 @@
       </div>
 
       <div class="card">
-        <p class="card-label" style="margin-bottom:8px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="3.5" height="9"/><rect x="10.25" y="5" width="3.5" height="14"/><rect x="16.5" y="2" width="3.5" height="17"/></svg> Progreso hacia tu meta</p>
-        <svg width="100%" height="110" viewBox="0 0 340 110" preserveAspectRatio="none" id="progress-chart-svg">
-          <line id="progress-goal-line" x1="0" y1="55" x2="340" y2="55" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="4 4"/>
-          <path id="progress-area" d="" fill="rgba(29,158,117,0.12)" stroke="none"/>
-          <polyline id="progress-line" points="" fill="none" stroke="#1D9E75" stroke-width="2.5"/>
-        </svg>
-        <div class="header-row" style="margin-top:6px;">
-          <span class="muted-text" id="progress-start-label" style="font-size:11px;">-</span>
-          <span class="muted-text" id="progress-goal-label" style="font-size:11px;">-</span>
-        </div>
-        <p class="muted-text" id="progress-summary" style="font-size:12px;margin-top:8px;">-</p>
-      </div>
-
-      <div class="card">
-        <p class="card-label" style="margin-bottom:8px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="3.5" height="9"/><rect x="10.25" y="5" width="3.5" height="14"/><rect x="16.5" y="2" width="3.5" height="17"/></svg> Macros (ultimos 7 dias)</p>
-        <svg width="100%" height="70" viewBox="0 0 300 70" preserveAspectRatio="none" id="macro-trend-svg">
-          <line x1="0" y1="16.2" x2="300" y2="16.2" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3 3"/>
-          <polyline id="macro-trend-protein" points="" fill="none" stroke="#4F8A2E" stroke-width="2"/>
-          <polyline id="macro-trend-carbs" points="" fill="none" stroke="#A06A0E" stroke-width="2"/>
-          <polyline id="macro-trend-fat" points="" fill="none" stroke="#1D6FB0" stroke-width="2"/>
-        </svg>
-        <div style="display:flex;gap:12px;margin-top:6px;">
-          <span class="muted-text" style="font-size:10px;"><span style="color:#4F8A2E;">●</span> Proteina</span>
-          <span class="muted-text" style="font-size:10px;"><span style="color:#A06A0E;">●</span> Carbohidratos</span>
-          <span class="muted-text" style="font-size:10px;"><span style="color:#1D6FB0;">●</span> Grasa</span>
-        </div>
-        <p class="muted-text" style="font-size:10px;margin-top:4px;">Linea punteada = 100% de tu meta diaria</p>
-      </div>
-
-      <div class="card">
-        <div class="header-row" style="margin-bottom:8px;">
-          <p class="card-label" style="margin:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg> Grasa corporal</p>
-          <span class="badge-pill" id="bodyfat-value">-</span>
-        </div>
-        <p class="muted-text" style="font-size:11px;margin:0;">Meta de tu ultima consulta con Gerardo Gonzalez</p>
-      </div>
-
-      <div class="card">
         <p class="card-label" style="margin-bottom:8px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2s7 8.5 7 13a7 7 0 0 1-14 0c0-4.5 7-13 7-13z"/></svg> Recordatorios de hoy</p>
         <div id="reminders-list"></div>
         <p class="section-label" style="margin:14px 0 4px;">Tu dieta de hoy — marca lo que ya comiste</p>
@@ -297,6 +259,44 @@
 
       <p class="section-label">Alcance anual (por mes)</p>
       <div id="yearly-bars" class="bars-row"></div>
+
+      <div class="card" style="margin-top:14px;">
+        <p class="card-label" style="margin-bottom:8px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="3.5" height="9"/><rect x="10.25" y="5" width="3.5" height="14"/><rect x="16.5" y="2" width="3.5" height="17"/></svg> Progreso hacia tu meta</p>
+        <svg width="100%" height="110" viewBox="0 0 340 110" preserveAspectRatio="none" id="progress-chart-svg">
+          <line id="progress-goal-line" x1="0" y1="55" x2="340" y2="55" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="4 4"/>
+          <path id="progress-area" d="" fill="rgba(29,158,117,0.12)" stroke="none"/>
+          <polyline id="progress-line" points="" fill="none" stroke="#1D9E75" stroke-width="2.5"/>
+        </svg>
+        <div class="header-row" style="margin-top:6px;">
+          <span class="muted-text" id="progress-start-label" style="font-size:11px;">-</span>
+          <span class="muted-text" id="progress-goal-label" style="font-size:11px;">-</span>
+        </div>
+        <p class="muted-text" id="progress-summary" style="font-size:12px;margin-top:8px;">-</p>
+      </div>
+
+      <div class="card">
+        <p class="card-label" style="margin-bottom:8px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="3.5" height="9"/><rect x="10.25" y="5" width="3.5" height="14"/><rect x="16.5" y="2" width="3.5" height="17"/></svg> Macros (ultimos 7 dias)</p>
+        <svg width="100%" height="70" viewBox="0 0 300 70" preserveAspectRatio="none" id="macro-trend-svg">
+          <line x1="0" y1="16.2" x2="300" y2="16.2" stroke="var(--text-muted)" stroke-width="1" stroke-dasharray="3 3"/>
+          <polyline id="macro-trend-protein" points="" fill="none" stroke="#4F8A2E" stroke-width="2"/>
+          <polyline id="macro-trend-carbs" points="" fill="none" stroke="#A06A0E" stroke-width="2"/>
+          <polyline id="macro-trend-fat" points="" fill="none" stroke="#1D6FB0" stroke-width="2"/>
+        </svg>
+        <div style="display:flex;gap:12px;margin-top:6px;">
+          <span class="muted-text" style="font-size:10px;"><span style="color:#4F8A2E;">●</span> Proteina</span>
+          <span class="muted-text" style="font-size:10px;"><span style="color:#A06A0E;">●</span> Carbohidratos</span>
+          <span class="muted-text" style="font-size:10px;"><span style="color:#1D6FB0;">●</span> Grasa</span>
+        </div>
+        <p class="muted-text" style="font-size:10px;margin-top:4px;">Linea punteada = 100% de tu meta diaria</p>
+      </div>
+
+      <div class="card">
+        <div class="header-row" style="margin-bottom:8px;">
+          <p class="card-label" style="margin:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg> Grasa corporal</p>
+          <span class="badge-pill" id="bodyfat-value">-</span>
+        </div>
+        <p class="muted-text" style="font-size:11px;margin:0;">Meta de tu ultima consulta con Gerardo Gonzalez</p>
+      </div>
     </div>
   </section>
 
