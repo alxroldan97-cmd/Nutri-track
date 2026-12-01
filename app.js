@@ -1749,21 +1749,29 @@ function renderDietChecklist(date) {
     const groupKey = groupKeyFor(p);
     const t = presetTotals(p.items);
     totalKcal += t.kcal;
-    const allDone = p.items.every((item, idx) => isDietItemLogged(date, dietItemKey(groupKey, idx)));
+    let groupDoneKcal = 0;
+    const doneFlags = p.items.map((item, idx) => {
+      const d = isDietItemLogged(date, dietItemKey(groupKey, idx));
+      if (d) groupDoneKcal += item.kcal;
+      return d;
+    });
+    const allDone = doneFlags.every(Boolean);
     const expanded = dietGroupsExpanded.has(groupKey);
     const header = document.createElement('div');
     header.className = 'diet-group-header';
     header.innerHTML = `
       <button class="diet-group-toggle" data-toggle-group-expand="${groupKey}" aria-label="${expanded ? 'Ocultar alimentos' : 'Ver alimentos'}">
         <span class="diet-group-chevron${expanded ? ' open' : ''}">${iconSvg('chevronDown', 13)}</span>
-        <span class="diet-group-label">${p.name}</span>
+        <span class="diet-group-title">
+          <span class="diet-group-label">${p.name}</span>
+          <span class="diet-group-kcal">${Math.round(groupDoneKcal)}/${Math.round(t.kcal)} kcal</span>
+        </span>
       </button>
       <button class="diet-group-check-all${allDone ? ' done' : ''}" data-toggle-group="${groupKey}">${allDone ? 'Hecho' : 'Marcar todo'}</button>
     `;
     el.appendChild(header);
     p.items.forEach((item, idx) => {
-      const key = dietItemKey(groupKey, idx);
-      const done = isDietItemLogged(date, key);
+      const done = doneFlags[idx];
       if (done) doneKcal += item.kcal;
       if (!expanded) return;
       const row = document.createElement('div');
