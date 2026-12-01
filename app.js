@@ -11,7 +11,8 @@ const ICONS = {
   check: '<path d="M20 6L9 17l-5-5"/>',
   xmark: '<path d="M18 6L6 18"/><path d="M6 6l12 12"/>',
   pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
-  pencil: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/><path d="M15 5l4 4"/>'
+  pencil: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/><path d="M15 5l4 4"/>',
+  chevronDown: '<path d="M6 9l6 6 6-6"/>'
 };
 
 function iconSvg(name, size) {
@@ -736,6 +737,23 @@ function renderCalorieWeekBars(plan) {
     return { label: DAY_LETTERS[i], ratio: t.kcal > 0 ? t.kcal / plan.dailyGoal : null };
   });
   renderBarsInto('calorie-week-bars', bars);
+  renderCalorieWeekCheck(bars);
+}
+
+/* Paloma por dia cuando cierras entre -10% y +10% de tu meta de calorias,
+   para ver de un vistazo que dias de la semana diste en el objetivo. */
+function renderCalorieWeekCheck(bars) {
+  const el = document.getElementById('calorie-week-check');
+  if (!el) return;
+  el.innerHTML = '';
+  bars.forEach(b => {
+    const hasData = b.ratio !== null;
+    const ok = hasData && b.ratio >= 0.9 && b.ratio <= 1.1;
+    const dot = document.createElement('div');
+    dot.className = 'compliance-dot-col';
+    dot.innerHTML = `<span class="compliance-dot ${hasData ? (ok ? 'ok' : 'bad') : 'empty'}">${hasData ? iconSvg(ok ? 'check' : 'xmark', 9) : ''}</span>`;
+    el.appendChild(dot);
+  });
 }
 
 function renderWorkoutWeekBars() {
@@ -1703,6 +1721,17 @@ function deletePreset(id) {
 /* Se arma con lo que tu ancles: comidas completas (desde "Comidas") y/o
    alimentos sueltos (desde "Mis alimentos"). Las 5 comidas de la Dieta 1
    vienen ancladas desde el inicio; el resto lo decides tu con el pin. */
+/* Cada comida empieza cerrada (solo se ve el nombre y "Marcar todo"); se
+   expande con el toque para ver/marcar sus alimentos uno por uno. Este
+   estado es solo de la pantalla (no se guarda), asi que al reabrir la app
+   todas las comidas vuelven a verse cerradas. */
+let dietGroupsExpanded = new Set();
+function toggleDietGroupExpanded(groupKey) {
+  if (dietGroupsExpanded.has(groupKey)) dietGroupsExpanded.delete(groupKey);
+  else dietGroupsExpanded.add(groupKey);
+  renderDietChecklist(todayStr());
+}
+
 function renderDietChecklist(date) {
   const el = document.getElementById('diet-checklist');
   const totalsEl = document.getElementById('diet-checklist-total');
@@ -1721,10 +1750,14 @@ function renderDietChecklist(date) {
     const t = presetTotals(p.items);
     totalKcal += t.kcal;
     const allDone = p.items.every((item, idx) => isDietItemLogged(date, dietItemKey(groupKey, idx)));
+    const expanded = dietGroupsExpanded.has(groupKey);
     const header = document.createElement('div');
     header.className = 'diet-group-header';
     header.innerHTML = `
-      <p class="diet-group-label">${p.name}</p>
+      <button class="diet-group-toggle" data-toggle-group-expand="${groupKey}" aria-label="${expanded ? 'Ocultar alimentos' : 'Ver alimentos'}">
+        <span class="diet-group-chevron${expanded ? ' open' : ''}">${iconSvg('chevronDown', 13)}</span>
+        <span class="diet-group-label">${p.name}</span>
+      </button>
       <button class="diet-group-check-all${allDone ? ' done' : ''}" data-toggle-group="${groupKey}">${allDone ? 'Hecho' : 'Marcar todo'}</button>
     `;
     el.appendChild(header);
@@ -1732,6 +1765,7 @@ function renderDietChecklist(date) {
       const key = dietItemKey(groupKey, idx);
       const done = isDietItemLogged(date, key);
       if (done) doneKcal += item.kcal;
+      if (!expanded) return;
       const row = document.createElement('div');
       row.className = 'diet-item-row' + (done ? ' done' : '');
       row.innerHTML = `
@@ -2346,6 +2380,8 @@ function init() {
     }
     const toggleGroup = e.target.closest('[data-toggle-group]');
     if (toggleGroup) { e.stopPropagation(); toggleDietGroup(todayStr(), toggleGroup.dataset.toggleGroup); return; }
+    const toggleGroupExpand = e.target.closest('[data-toggle-group-expand]');
+    if (toggleGroupExpand) { e.stopPropagation(); toggleDietGroupExpanded(toggleGroupExpand.dataset.toggleGroupExpand); return; }
   });
 
   document.querySelectorAll('.muscle-chip').forEach(chip => {

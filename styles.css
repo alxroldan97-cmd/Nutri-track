@@ -325,6 +325,17 @@ html, body {
 .bar-empty { background: var(--border); }
 .bar-label { font-size: 9px; color: var(--text-muted); margin-top: 4px; }
 
+.compliance-strip { display: flex; justify-content: space-between; gap: 4px; padding: 0 2px; }
+.compliance-dot-col { flex: 1; display: flex; justify-content: center; }
+.compliance-dot {
+  width: 18px; height: 18px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.compliance-dot.ok { background: rgba(29,158,117,0.16); color: var(--accent); }
+.compliance-dot.bad { background: rgba(193,80,46,0.16); color: #C1502E; }
+.compliance-dot.empty { background: var(--border); }
+
 .reminder-row {
   display: flex; align-items: center; gap: 10px;
   padding: 8px 2px; border-bottom: 0.5px solid var(--border);
@@ -415,13 +426,19 @@ html, body {
 .diet-item-row.done .diet-item-label { color: var(--text-muted); text-decoration: line-through; }
 .diet-item-kcal { font-size: 11px; color: var(--text-muted); margin-left: auto; white-space: nowrap; }
 
-.diet-group-header { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 2px; }
+.diet-group-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 2px; }
 .diet-group-header:first-child { margin-top: 0; }
 .diet-group-header .diet-group-label { margin: 0; }
+.diet-group-toggle {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  border: none; background: none; padding: 4px 2px; margin: 0; cursor: pointer; text-align: left;
+}
+.diet-group-chevron { display: inline-flex; flex-shrink: 0; color: var(--text-muted); transition: transform 0.15s ease; }
+.diet-group-chevron.open { transform: rotate(180deg); }
 .diet-group-check-all {
   font-size: 10px; font-weight: 600; padding: 3px 9px; border-radius: 20px;
   border: 0.5px solid var(--border); background: var(--surface); color: var(--text-secondary);
-  cursor: pointer; white-space: nowrap;
+  cursor: pointer; white-space: nowrap; flex-shrink: 0;
 }
 .diet-group-check-all.done { background: rgba(29,158,117,0.14); color: var(--accent); border-color: transparent; }
 
